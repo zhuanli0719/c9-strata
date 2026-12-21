@@ -97,10 +97,20 @@ const champ = (name) =>
     ...profile(name),
     ...base(),
     bans: 0,
+    firstPickCount: 0,
+    lastPickCount: 0,
+    phase1BanCount: 0,
     synergies: {},
     counters: {},
     lanes: {},
   });
+const topEntries = (counts, limit = 5) =>
+  Object.entries(counts)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([champName, count]) => ({ champ: champName, count }));
+const round1 = (v) => Number(v.toFixed(1));
+const round2 = (v) => Number(v.toFixed(2));
 function count(x, s, w) {
   x.games++;
   x.wins += w;
@@ -111,8 +121,13 @@ for (const { seriesId, tournament, format, games } of records) {
   const { date, blueTeamId, redTeamId, patch } = games[0].game;
   const league = tournament.split(" - ")[0];
   let wins = 0;
-  for (const { game: g, teams: sides } of games) {
+  for (const { game: g, telemetry, teams: sides } of games) {
     wins += Number(g[g.winnerSide + "TeamId"] === blueTeamId);
+    const { firstPick, lastPick, phase1Bans } = telemetry.draftOrder;
+    if (firstPick) champ(firstPick.champ).firstPickCount++;
+    if (lastPick) champ(lastPick.champ).lastPickCount++;
+    for (const b of phase1Bans) champ(b.champ).phase1BanCount++;
+
     for (const side of sides) {
       const { id, side: s } = side,
         name = names.get(id) || side.name,
@@ -134,6 +149,18 @@ for (const { seriesId, tournament, format, games } of records) {
         ...base(),
         avgDurationSec: 0,
         baronConversionPct: 0,
+        gd15Sum: 0,
+        gd15Count: 0,
+        bppSum: 0,
+        bppCount: 0,
+        visSum: 0,
+        platesSum: { top: 0, mid: 0, bot: 0 },
+        scuttlesWon: { top: 0, bot: 0 },
+        scuttlesTotal: { top: 0, bot: 0 },
+        earlyBins: {},
+        fpCounts: {},
+        p1BanCounts: {},
+        lpCounts: {},
         tempoCurve: {},
         totals: {},
         topPicks: {},
@@ -142,6 +169,48 @@ for (const { seriesId, tournament, format, games } of records) {
       });
       count(t, s, w);
       t.avgDurationSec += g.durationSec;
+      if (g.goldDiff15 != null) {
+        t.gd15Sum += s === "blue" ? g.goldDiff15 : -g.goldDiff15;
+        t.gd15Count++;
+      }
+      for (const v of side.baronPowerPlays || []) {
+        t.bppSum += v;
+        t.bppCount++;
+      }
+      t.visSum += side.visionPerMin || 0;
+      t.platesSum.top += telemetry.plates[s].top;
+      t.platesSum.mid += telemetry.plates[s].mid;
+      t.platesSum.bot += telemetry.plates[s].bot;
+      t.scuttlesWon.top += telemetry.scuttles[s].top;
+      t.scuttlesWon.bot += telemetry.scuttles[s].bot;
+      t.scuttlesTotal.top +=
+        telemetry.scuttles.blue.top + telemetry.scuttles.red.top;
+      t.scuttlesTotal.bot +=
+        telemetry.scuttles.blue.bot + telemetry.scuttles.red.bot;
+      for (const k of telemetry.earlyKills) {
+        if (k.side !== s) continue;
+        const gx = Math.max(0, Math.min(11, Math.floor((k.x / 15000) * 12)));
+        const gy = Math.max(0, Math.min(11, Math.floor((k.y / 15000) * 12)));
+        const bKey = `${gx},${gy}`;
+        const bin = (t.earlyBins[bKey] ??= {
+          gx,
+          gy,
+          kills: 0,
+          fb: 0,
+          blueKills: 0,
+          redKills: 0,
+        });
+        bin.kills++;
+        if (k.fb) bin.fb++;
+        if (s === "blue") bin.blueKills++;
+        else bin.redKills++;
+      }
+      if (firstPick?.teamId === id) add(t.fpCounts, firstPick.champ);
+      if (lastPick?.teamId === id) add(t.lpCounts, lastPick.champ);
+      for (const b of phase1Bans) {
+        if (b.teamId === id) add(t.p1BanCounts, b.champ);
+      }
+
       for (const k of objectives)
         add(t, "first" + k + "Pct", Number(g["first" + k + "Side"] === s));
       if (g.firstBaronSide === s) t.baronConversionPct += w;
@@ -153,45 +222,60 @@ for (const { seriesId, tournament, format, games } of records) {
         champ(c).bans++;
         add(t.topBans, c);
       }
-      side.players.forEach(({ id: pid, name, c, k, d, a }, i) => {
-        const role = sorted(votes[id + "-" + pid] ?? {})[0] ?? roles[i],
-          ch = champ(c);
-        count(ch, s, w);
-        add(ch.lanes, role);
-        add(t.topPicks, c);
-        add(t.rolePools[role], c);
-        const p = (players[id + "-" + pid + "-" + role] ??= {
-          id: pid,
-          name: name.trim(),
-          teamId: id,
-          role,
-          games: 0,
-          championPool: {},
-        });
-        p.games++;
-        const pool = (p.championPool[c] ??= {
-          championId: c,
-          games: 0,
-          wins: 0,
-          kills: 0,
-          deaths: 0,
-          assists: 0,
-        });
-        pool.games++;
-        pool.wins += w;
-        pool.kills += k || 0;
-        pool.deaths += d || 0;
-        pool.assists += a || 0;
-        for (const other of sides)
-          for (const { c: b } of other.players) {
-            if (c === b) continue;
-            const key =
-              (other.id === id ? "ally" : "enemy") + "|" + c + "|" + b;
-            const pair = (pairs[key] ??= { games: 0, wins: 0 });
-            pair.games++;
-            pair.wins += w;
-          }
-      });
+      side.players.forEach(
+        (
+          { id: pid, name, c, k, d, a, dmgPct, goldPct, kp, visPerMin, fwdPct },
+          i,
+        ) => {
+          const role = sorted(votes[id + "-" + pid] ?? {})[0] ?? roles[i],
+            ch = champ(c);
+          count(ch, s, w);
+          add(ch.lanes, role);
+          add(t.topPicks, c);
+          add(t.rolePools[role], c);
+          const p = (players[id + "-" + pid + "-" + role] ??= {
+            id: pid,
+            name: name.trim(),
+            teamId: id,
+            role,
+            games: 0,
+            dmgPctSum: 0,
+            goldPctSum: 0,
+            kpSum: 0,
+            visSum: 0,
+            fwdSum: 0,
+            championPool: {},
+          });
+          p.games++;
+          p.dmgPctSum += dmgPct || 0;
+          p.goldPctSum += goldPct || 0;
+          p.kpSum += kp || 0;
+          p.visSum += visPerMin || 0;
+          p.fwdSum += fwdPct || 0;
+          const pool = (p.championPool[c] ??= {
+            championId: c,
+            games: 0,
+            wins: 0,
+            kills: 0,
+            deaths: 0,
+            assists: 0,
+          });
+          pool.games++;
+          pool.wins += w;
+          pool.kills += k || 0;
+          pool.deaths += d || 0;
+          pool.assists += a || 0;
+          for (const other of sides)
+            for (const { c: b } of other.players) {
+              if (c === b) continue;
+              const key =
+                (other.id === id ? "ally" : "enemy") + "|" + c + "|" + b;
+              const pair = (pairs[key] ??= { games: 0, wins: 0 });
+              pair.games++;
+              pair.wins += w;
+            }
+        },
+      );
     }
     delete g.tempo;
   }
@@ -215,17 +299,62 @@ for (const { seriesId, tournament, format, games } of records) {
 for (const t of Object.values(teams)) {
   t.avgDurationSec = Math.round(t.avgDurationSec / t.games);
   t.baronConversionPct = pct(t.baronConversionPct, t.firstBaronPct);
+  t.avgGoldDiff15 = t.gd15Count ? Math.round(t.gd15Sum / t.gd15Count) : 0;
+  t.avgBaronPowerPlay = t.bppCount ? Math.round(t.bppSum / t.bppCount) : 0;
+  t.avgVisionPerMin = round1(t.visSum / t.games);
+  const topAct = t.platesSum.top + t.scuttlesWon.top;
+  const botAct = t.platesSum.bot + t.scuttlesWon.bot;
+  t.sideBias = {
+    topPlates: round1(t.platesSum.top / t.games),
+    midPlates: round1(t.platesSum.mid / t.games),
+    botPlates: round1(t.platesSum.bot / t.games),
+    topScuttlePct: pct(t.scuttlesWon.top, t.scuttlesTotal.top),
+    botScuttlePct: pct(t.scuttlesWon.bot, t.scuttlesTotal.bot),
+    topsidePct:
+      topAct + botAct ? Math.round((topAct * 100) / (topAct + botAct)) : 50,
+  };
+  t.earlyMap = Object.values(t.earlyBins).sort(
+    (a, b) => b.kills - a.kills || b.fb - a.fb,
+  );
+  t.draftPriority = {
+    firstPicks: topEntries(t.fpCounts, 5),
+    phase1Bans: topEntries(t.p1BanCounts, 5),
+    lastPicks: topEntries(t.lpCounts, 5),
+  };
   for (const k of objectives)
     t["first" + k + "Pct"] = pct(t["first" + k + "Pct"], t.games);
   for (const k of phases) t.tempoCurve[k] = pct(t.tempoCurve[k], t.totals[k]);
   delete t.totals;
+  delete t.gd15Sum;
+  delete t.gd15Count;
+  delete t.bppSum;
+  delete t.bppCount;
+  delete t.visSum;
+  delete t.platesSum;
+  delete t.scuttlesWon;
+  delete t.scuttlesTotal;
+  delete t.earlyBins;
+  delete t.fpCounts;
+  delete t.p1BanCounts;
+  delete t.lpCounts;
   for (const k of ["topPicks", "topBans"]) t[k] = sorted(t[k]).slice(0, 15);
   for (const r of roles) t.rolePools[r] = sorted(t.rolePools[r]);
 }
-for (const p of Object.values(players))
+for (const p of Object.values(players)) {
+  p.avgDmgPct = round1(p.dmgPctSum / p.games);
+  p.avgGoldPct = round1(p.goldPctSum / p.games);
+  p.avgKpPct = round1(p.kpSum / p.games);
+  p.avgVisionPerMin = round2(p.visSum / p.games);
+  p.avgForwardPct = round1(p.fwdSum / p.games);
+  delete p.dmgPctSum;
+  delete p.goldPctSum;
+  delete p.kpSum;
+  delete p.visSum;
+  delete p.fwdSum;
   p.championPool = Object.values(p.championPool).sort(
     (a, b) => b.games - a.games,
   );
+}
 const synergies = [];
 for (const [key, v] of Object.entries(pairs).sort(
   (a, b) => b[1].games - a[1].games,

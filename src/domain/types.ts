@@ -11,6 +11,28 @@ type Stats = {
   redGames: number;
   redWins: number;
 };
+export type EarlyMapBin = {
+  gx: number;
+  gy: number;
+  kills: number;
+  fb: number;
+  blueKills: number;
+  redKills: number;
+};
+export type SideBias = {
+  topPlates: number;
+  midPlates: number;
+  botPlates: number;
+  topScuttlePct: number;
+  botScuttlePct: number;
+  topsidePct: number;
+};
+export type DraftPriorityItem = { champ: string; count: number };
+export type DraftPriority = {
+  firstPicks: DraftPriorityItem[];
+  phase1Bans: DraftPriorityItem[];
+  lastPicks: DraftPriorityItem[];
+};
 export type Champion = Stats & {
   id: string;
   key: string;
@@ -19,6 +41,9 @@ export type Champion = Stats & {
   damageType: "AP" | "AD" | "MIXED";
   tags: string[];
   bans: number;
+  firstPickCount?: number;
+  lastPickCount?: number;
+  phase1BanCount?: number;
   synergies: Record<string, number>;
   counters: Record<string, number>;
 };
@@ -28,6 +53,11 @@ export type Player = {
   role: Role;
   id: string;
   games: number;
+  avgDmgPct?: number;
+  avgGoldPct?: number;
+  avgKpPct?: number;
+  avgVisionPerMin?: number;
+  avgForwardPct?: number;
   championPool: {
     championId: string;
     games: number;
@@ -43,6 +73,12 @@ export type Team = Stats & {
   shortName: string;
   league: string;
   avgDurationSec: number;
+  avgGoldDiff15?: number;
+  avgBaronPowerPlay?: number;
+  avgVisionPerMin?: number;
+  sideBias?: SideBias;
+  earlyMap?: EarlyMapBin[];
+  draftPriority?: DraftPriority;
   firstBloodPct: number;
   firstTowerPct: number;
   firstDragonPct: number;
@@ -65,6 +101,8 @@ export type Game = Match & {
   blueBans: string[];
   redBans: string[];
   durationSec: number;
+  goldDiff15?: number | null;
+  laneBias?: "Top" | "Bot" | "Even";
   firstBloodSide: Side | null;
   firstDragonSide: Side | null;
   firstTowerSide: Side | null;

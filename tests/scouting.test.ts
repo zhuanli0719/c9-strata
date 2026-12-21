@@ -52,3 +52,20 @@ it("ships a substantial demo", () => {
     data.series_index.filter((s) => s.games.length >= 2).length,
   ).toBeGreaterThanOrEqual(24);
 });
+it("ships deep GRID telemetry on teams and Cloud9 starters", () => {
+  expect(Number.isFinite(t.avgGoldDiff15)).toBe(true);
+  expect(t.sideBias).toBeDefined();
+  expect(t.sideBias!.topsidePct).toBeGreaterThanOrEqual(0);
+  expect(t.sideBias!.topsidePct).toBeLessThanOrEqual(100);
+  expect(t.earlyMap?.length).toBeGreaterThan(0);
+  expect(t.draftPriority?.firstPicks.length).toBeGreaterThan(0);
+  expect(t.draftPriority?.phase1Bans.length).toBeGreaterThan(0);
+  expect(t.draftPriority?.lastPicks.length).toBeGreaterThan(0);
+  const starters = data.players.filter((p) => p.teamId === t.id).slice(0, 5);
+  expect(starters).toHaveLength(5);
+  for (const p of starters) {
+    expect(p.avgDmgPct).toBeGreaterThan(0);
+    expect(p.avgGoldPct).toBeGreaterThan(0);
+    expect(p.avgKpPct).toBeGreaterThan(0);
+  }
+});
