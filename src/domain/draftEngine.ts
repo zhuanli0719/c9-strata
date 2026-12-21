@@ -1,7 +1,9 @@
 import {
   roles,
   sides,
+  type Data,
   type Draft,
+  type Role,
   type Side,
   type Player,
   type Game,
@@ -81,13 +83,146 @@ export function complete(d: Draft, winnerSide: Side): Draft {
   };
   return { ...d, moves: [], history: [...d.history, g] };
 }
-export function branch(s: Series, i: number): Draft {
+export function branch(s: Series, i: number, ourTeamId?: string): Draft {
   const g = s.games[i];
   return {
     ...fresh(g.blueTeamId, g.redTeamId),
+    ourTeamId: ourTeamId ?? g.blueTeamId,
     format: s.format === "BO5" || i >= 3 ? 5 : 3,
     history: s.games.slice(0, i),
   };
+}
+export function showcaseSeries(data: Data): Draft | null {
+  const c9 = data.teams.find((t) => t.shortName === "C9" || t.id === "47351");
+  const target =
+    data.series_index.find((s) => s.seriesId === "2953533") ??
+    data.series_index.find(
+      (s) =>
+        s.games.length >= 3 &&
+        (!c9 || s.blueTeamId === c9.id || s.redTeamId === c9.id),
+    );
+  if (!target) return null;
+  const gameIdx = Math.min(4, target.games.length - 1);
+  const d = branch(target, gameIdx, c9?.id);
+  const lockCount = locks(d, "blue").size;
+  const blueWins = wins(d, "blue");
+  const redWins = wins(d, "red");
+  return {
+    ...d,
+    note: `${target.tournament || target.league} G${gameIdx + 1} (${blueWins}–${redWins}${
+      gameIdx === 4 ? " Silver Scrapes" : ""
+    }) · ${lockCount} Fearless locks active.`,
+  };
+}
+export type AttritionStatus = "Deep" | "Tight" | "Pinched";
+export type AttritionRow = {
+  role: Role;
+  playerName: string;
+  totalComfort: number;
+  burnedComfort: number;
+  remaining: string[];
+  status: AttritionStatus;
+};
+export function attrition(
+  d: Draft,
+  data: Data,
+): Record<Side, AttritionRow[]> {
+  const sideRows = (s: Side): AttritionRow[] => {
+    const blocked = new Set([...locks(d, s), ...d.moves]);
+    return roles.map((role) => {
+      const p = data.players.find(
+        (pl) => pl.teamId === d[`${s}TeamId`] && pl.role === role,
+      );
+      const comfort = (p?.championPool ?? []).filter((c) => c.games >= 2);
+      const remaining = comfort
+        .filter((c) => !blocked.has(c.championId))
+        .map((c) => c.championId);
+      const totalComfort = comfort.length;
+      const burnedComfort = totalComfort - remaining.length;
+      const status: AttritionStatus =
+        remaining.length <= 2
+          ? "Pinched"
+          : remaining.length <= 4
+            ? "Tight"
+            : "Deep";
+      return {
+        role,
+        playerName: p?.name ?? "—",
+        totalComfort,
+        burnedComfort,
+        remaining,
+        status,
+      };
+    });
+  };
+  return { blue: sideRows("blue"), red: sideRows("red") };
+}
+export type CompProfile = {
+  count: number;
+  ap: number;
+  ad: number;
+  mixed: number;
+  tags: {
+    ENGAGE: boolean;
+    FRONTLINE: boolean;
+    SCALING: boolean;
+    DISENGAGE: boolean;
+    POKE: boolean;
+    FLEX: boolean;
+  };
+  archetype: string;
+  warnings: string[];
+};
+export function compProfile(d: Draft, data: Data, s: Side): CompProfile {
+  const picks = selected(d, s, "Picks");
+  const champs = picks
+    .map((id) => data.champions.find((c) => c.id === id))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+  const count = champs.length;
+  let ap = 0,
+    ad = 0,
+    mixed = 0;
+  const tagSet = new Set<string>();
+  for (const c of champs) {
+    if (c.damageType === "AP") ap++;
+    else if (c.damageType === "AD") ad++;
+    else mixed++;
+    for (const t of c.tags) tagSet.add(t);
+  }
+  const tags = {
+    ENGAGE: tagSet.has("ENGAGE"),
+    FRONTLINE: tagSet.has("FRONTLINE"),
+    SCALING: tagSet.has("SCALING"),
+    DISENGAGE: tagSet.has("DISENGAGE"),
+    POKE: tagSet.has("POKE"),
+    FLEX: tagSet.has("FLEX"),
+  };
+  const archetype =
+    count === 0
+      ? "Open"
+      : tags.ENGAGE && tags.FRONTLINE && tags.SCALING
+        ? "Teamfight Scaling"
+        : tags.ENGAGE && tags.FRONTLINE
+          ? "Hard Engage"
+          : tags.POKE && tags.DISENGAGE
+            ? "Poke / Disengage"
+            : tags.SCALING && tags.DISENGAGE
+              ? "Protect & Scale"
+              : tags.ENGAGE
+                ? "Dive / Pick"
+                : tags.POKE
+                  ? "Siege / Poke"
+                  : tags.SCALING
+                    ? "Late Scaling"
+                    : "Skirmish / Flex";
+  const warnings: string[] = [];
+  if (count >= 3) {
+    if (ad >= 3 && ap === 0) warnings.push("Heavy AD");
+    if (ap >= 3 && ad === 0) warnings.push("Heavy AP");
+    if (!tags.ENGAGE) warnings.push("No Engage");
+    if (!tags.FRONTLINE) warnings.push("No Frontline");
+  }
+  return { count, ap, ad, mixed, tags, archetype, warnings };
 }
 export function pinch(d: Draft, players: Player[], s: Side = "red") {
   const blocked = new Set([...locks(d, s), ...d.moves]);

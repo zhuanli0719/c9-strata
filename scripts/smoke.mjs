@@ -30,11 +30,25 @@ try {
     waitUntil: "domcontentloaded",
   });
   await page.locator(".rec article").first().waitFor();
-  console.log(await page.locator("header .badge").innerText());
+  const badge = await page.locator("header .badge").innerText();
+  console.log(badge);
+  assert.match(badge, /GRID (LIVE|DATA) · [\d,]+ GAMES/);
   for (const width of [390, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 1280 ? 720 : 900 });
     await check();
   }
+  await click("C9 vs FLY G5 (2–2)");
+  assert.equal(await page.locator(".pool em").count(), 40);
+  await page.locator(".attr-card").nth(2).click();
+  await page.locator(".pinch-chip").waitFor();
+  await page.locator(".pinch-chip").click();
+  await click("Auto-Fill");
+  assert.equal(await page.locator(".track svg").count(), 20);
+  await click("Reset Game");
+  await page.locator(".showcase-btn").waitFor();
+  page.once("dialog", (dialog) => dialog.accept());
+  await click("New Series");
+  assert.equal(await page.locator(".pool em").count(), 0);
   for (let i = 0; i < 20; i++) await click("Apply");
   await click("Complete Game & Advance");
   assert.equal(await page.locator(".pool em").count(), 10);
@@ -45,7 +59,9 @@ try {
   const downloaded = page.waitForEvent("download");
   await click("Markdown");
   const file = await downloaded;
-  assert.match(fs.readFileSync(await file.path(), "utf8"), /## G1/);
+  const md = fs.readFileSync(await file.path(), "utf8");
+  assert.match(md, /## G1/);
+  assert.match(md, /## Comp Telemetry/);
   await click("Macro Scouting");
   await page.locator(".recharts-surface").first().waitFor();
   await check();

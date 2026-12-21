@@ -81,7 +81,16 @@ export type Series = Match & {
   score: string;
   games: Game[];
 };
+export type Manifest = {
+  source: string;
+  generatedAt: string;
+  seriesCount: number;
+  gamesCount: number;
+  teamsCount: number;
+  championsCount: number;
+};
 export type Data = {
+  manifest?: Manifest;
   teams: Team[];
   players: Player[];
   champions: Champion[];

@@ -64,8 +64,8 @@ export function ScoutingView({
           Macro <span>Scouting</span>
         </h1>
         {pair.map((id, i) => (
-          <label key={i} className={sides[i]}>
-            {i ? "Opponent" : "Our team"}　
+          <label key={i} className={sides[i] + " team-pick"}>
+            <span>{i ? "Opponent" : "Our team"}</span>
             <select
               value={id}
               onChange={(e) =>
@@ -116,6 +116,7 @@ export function ScoutingView({
             {sides.map((s, i) => (
               <Radar
                 key={s}
+                isAnimationActive={false}
                 name={teams[i].name}
                 dataKey={s}
                 fill={colors[i]}
@@ -135,6 +136,7 @@ export function ScoutingView({
             {sides.map((s, i) => (
               <Area
                 key={s}
+                isAnimationActive={false}
                 name={teams[i].name}
                 type="monotone"
                 dataKey={s}
@@ -154,6 +156,7 @@ export function ScoutingView({
             {sides.map((s, i) => (
               <Bar
                 key={s}
+                isAnimationActive={false}
                 name={teams[i].name}
                 dataKey={s}
                 radius={[4, 4, 0, 0]}

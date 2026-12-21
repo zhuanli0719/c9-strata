@@ -12,17 +12,23 @@ import {
   Check,
   ChevronRight,
   NotebookPen,
+  Play,
+  Wand2,
+  X,
 } from "lucide-react";
 import {
   sides,
   roles,
   type Data,
   type Draft,
+  type Role,
   type Rule,
   type Side,
 } from "../domain/types";
 import {
   apply,
+  attrition,
+  compProfile,
   complete,
   fresh,
   locks,
@@ -30,10 +36,11 @@ import {
   over,
   pinch,
   sequence,
+  showcaseSeries,
   undo,
   wins,
 } from "../domain/draftEngine";
-import { recommend } from "../domain/recommender";
+import { autoFill, recommendWithLookahead } from "../domain/recommender";
 import { download } from "../domain/exporter";
 import { Avatar } from "./ChampionAvatar";
 import { Button } from "./Layout";
@@ -79,6 +86,7 @@ export function DraftBoard({
 }) {
   const [query, search] = useState(""),
     [role, filter] = useState("All"),
+    [pinchFilter, setPinchFilter] = useState<Role | null>(null),
     [winner, choose] = useState<Side>("blue");
   const key = "strata:v1:" + data.live;
   const [branches, save] = useState<Draft[]>(() => {
@@ -94,7 +102,13 @@ export function DraftBoard({
     done = over(d),
     step = done ? undefined : sequence[n],
     active = step?.side ?? "blue",
-    blocked = locks(d, active);
+    blocked = locks(d, active),
+    enemySide: Side = d.blueTeamId === d.ourTeamId ? "red" : "blue",
+    attritionMap = attrition(d, data),
+    enemyPinchRow = pinchFilter
+      ? attritionMap[enemySide].find((r) => r.role === pinchFilter)
+      : undefined,
+    showcase = showcaseSeries(data);
   const team = (id: string) => data.teams.find((t) => t.id === id)!;
   const icon = (id: string, size = 36) => {
     const c = data.champions.find((c) => c.id === id);
@@ -102,9 +116,12 @@ export function DraftBoard({
   };
   const pool = data.champions.filter(
     (c) =>
+      (!enemyPinchRow || enemyPinchRow.remaining.includes(c.id)) &&
       (role === "All" || c.roles.some((r) => r === role)) &&
       c.name.toLowerCase().includes(query.toLowerCase()),
   );
+  const roleShort = (r: Role) =>
+    r === "Support" ? "Sup" : r === "Jungle" ? "Jg" : r;
   const act = (id: string) => {
     set(apply(d, id));
     search("");
@@ -155,27 +172,44 @@ export function DraftBoard({
           <ArrowLeftRight />
           Swap Sides
         </Button>
+        {showcase && (
+          <Button
+            variant="outline"
+            className="showcase-btn"
+            onClick={() => {
+              set(showcase);
+              search("");
+              filter("All");
+              setPinchFilter(null);
+            }}
+          >
+            <Play />
+            C9 vs FLY G5 (2–2)
+          </Button>
+        )}
         <Button
           variant="ghost"
           onClick={() => {
-            if (editable || confirm("Clear series history and notes?"))
+            if (editable || confirm("Clear series history and notes?")) {
               set({
                 ...fresh(d.blueTeamId, d.redTeamId),
                 format: d.format,
                 rule: d.rule,
               });
+              setPinchFilter(null);
+            }
           }}
         >
           New Series
         </Button>
       </div>
       <div className="panel timeline row">
-        <b className="blue">
-          {team(d.blueTeamId).shortName}　{wins(d, "blue")}
+        <b className="blue score-side">
+          {team(d.blueTeamId).shortName} <span>{wins(d, "blue")}</span>
         </b>
         <span>:</span>
-        <b className="red">
-          {wins(d, "red")}　{team(d.redTeamId).shortName}
+        <b className="red score-side">
+          <span>{wins(d, "red")}</span> {team(d.redTeamId).shortName}
         </b>
         {Array.from({ length: d.format }, (_, i) => {
           const g = d.history[i];
@@ -221,6 +255,14 @@ export function DraftBoard({
           );
         })}
         <div className="row ml-auto">
+          <Button
+            variant="outline"
+            disabled={done || n >= 20}
+            onClick={() => set(autoFill(d, data))}
+          >
+            <Wand2 />
+            Auto-Fill
+          </Button>
           <Button variant="ghost" disabled={!n} onClick={() => set(undo(d))}>
             <Undo2 />
             Undo
@@ -236,7 +278,7 @@ export function DraftBoard({
           <>
             <ShieldBan />
             <b>
-              {active.toUpperCase()} SIDE　/　
+              {active.toUpperCase()} SIDE /{" "}
               {step.kind === "Bans" ? "BAN" : "PICK"} {step.label}
             </b>
             <span>
@@ -283,7 +325,7 @@ export function DraftBoard({
           ))}
         </div>
       </div>
-      {pinch(d, data.players, d.blueTeamId === d.ourTeamId ? "red" : "blue")
+      {pinch(d, data.players, enemySide)
         .filter((r) => r.alert && !done)
         .map((r) => (
           <p className="warning" key={r.role}>
@@ -293,56 +335,126 @@ export function DraftBoard({
         ))}
       <div className="workspace">
         <div className="squads">
-          {sides.map((s) => (
-            <section key={s} className={"panel squad " + s}>
-              <div className="eyebrow">● {s} side</div>
-              <select
-                aria-label={s + " team"}
-                value={d[`${s}TeamId`]}
-                disabled={!editable}
-                onChange={(e) => set({ ...d, [s + "TeamId"]: e.target.value })}
-              >
-                {data.teams
-                  .filter((t) => t.id !== d[`${other(s)}TeamId`])
-                  .map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-              </select>
-              {(["Bans", "Picks"] as const).map((k) => (
-                <div key={k}>
-                  <h3>{k}</h3>
-                  <div className={k}>
-                    {sequence.map((x, i) => {
-                      if (x.side !== s || x.kind !== k) return null;
-                      const id = d.moves[i];
-                      return (
-                        <button
-                          className={step === x ? "current" : ""}
-                          key={i}
-                          disabled={!id}
-                          title={id ? "Rewind to " + x.label : x.label}
-                          onClick={() => set(undo(d, i))}
-                        >
-                          {id ? (
-                            icon(id, k === "Bans" ? 26 : 39)
-                          ) : (
-                            <small>{x.label}</small>
-                          )}
-                          {k === "Picks" && (
-                            <span>
-                              {id || (step === x ? "On clock" : "Open slot")}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+          {sides.map((s) => {
+            const comp = compProfile(d, data, s);
+            const totalDmg = Math.max(1, comp.count);
+            return (
+              <section key={s} className={"panel squad " + s}>
+                <div className="eyebrow">● {s} side</div>
+                <select
+                  aria-label={s + " team"}
+                  value={d[`${s}TeamId`]}
+                  disabled={!editable}
+                  onChange={(e) =>
+                    set({ ...d, [s + "TeamId"]: e.target.value })
+                  }
+                >
+                  {data.teams
+                    .filter((t) => t.id !== d[`${other(s)}TeamId`])
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                </select>
+                {(["Bans", "Picks"] as const).map((k) => (
+                  <div key={k}>
+                    <h3>{k}</h3>
+                    <div className={k}>
+                      {sequence.map((x, i) => {
+                        if (x.side !== s || x.kind !== k) return null;
+                        const id = d.moves[i];
+                        return (
+                          <button
+                            className={step === x ? "current" : ""}
+                            key={i}
+                            disabled={!id}
+                            title={id ? "Rewind to " + x.label : x.label}
+                            onClick={() => set(undo(d, i))}
+                          >
+                            {id ? (
+                              icon(id, k === "Bans" ? 26 : 39)
+                            ) : (
+                              <small>{x.label}</small>
+                            )}
+                            {k === "Picks" && (
+                              <span>
+                                {id || (step === x ? "On clock" : "Open slot")}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
+                ))}
+                <div className="comp-strip" aria-label={s + " comp telemetry"}>
+                  <div className="comp-head">
+                    <b>{comp.archetype}</b>
+                    <span>
+                      {comp.count
+                        ? `${comp.ad} AD · ${comp.ap} AP${
+                            comp.mixed ? ` · ${comp.mixed} MIX` : ""
+                          }`
+                        : "No picks yet"}
+                    </span>
+                  </div>
+                  <div className="dmg-bar">
+                    {comp.count > 0 ? (
+                      <>
+                        {comp.ad > 0 && (
+                          <span
+                            className="dmg-ad"
+                            style={{ width: (comp.ad * 100) / totalDmg + "%" }}
+                          />
+                        )}
+                        {comp.ap > 0 && (
+                          <span
+                            className="dmg-ap"
+                            style={{ width: (comp.ap * 100) / totalDmg + "%" }}
+                          />
+                        )}
+                        {comp.mixed > 0 && (
+                          <span
+                            className="dmg-mix"
+                            style={{
+                              width: (comp.mixed * 100) / totalDmg + "%",
+                            }}
+                          />
+                        )}
+                      </>
+                    ) : (
+                      <span className="dmg-empty" />
+                    )}
+                  </div>
+                  <div className="comp-tags">
+                    {(
+                      [
+                        ["ENG", comp.tags.ENGAGE],
+                        ["FRONT", comp.tags.FRONTLINE],
+                        ["SCALE", comp.tags.SCALING],
+                        ["DIS", comp.tags.DISENGAGE],
+                      ] as const
+                    ).map(([label, activeTag]) => (
+                      <span
+                        key={label}
+                        className={activeTag ? "tag-on" : "tag-off"}
+                      >
+                        {label}
+                      </span>
+                    ))}
+                  </div>
+                  {comp.warnings.length > 0 && (
+                    <div className="comp-warns">
+                      {comp.warnings.map((w) => (
+                        <span key={w}>{w}</span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              ))}
-            </section>
-          ))}
+              </section>
+            );
+          })}
           <div className="panel lock">
             <h3>
               <LockKeyhole />
@@ -357,6 +469,47 @@ export function DraftBoard({
                   : "Completed picks lock here next game."}
               </span>
             )}
+          </div>
+          <div className="panel attrition">
+            <h3>
+              5-Role Fearless Attrition ·{" "}
+              <small>click a role to isolate enemy comfort</small>
+            </h3>
+            <div className="attrition-grid">
+              {roles.map((r, i) => {
+                const blueRow = attritionMap.blue[i];
+                const redRow = attritionMap.red[i];
+                const targetRow = enemySide === "blue" ? blueRow : redRow;
+                const isSelected = pinchFilter === r;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    className={
+                      "attr-card" + (isSelected ? " attr-active" : "")
+                    }
+                    aria-pressed={isSelected}
+                    title={`Filter enemy ${r} comfort picks (${targetRow.playerName}: ${targetRow.remaining.length} left)`}
+                    onClick={() => setPinchFilter(isSelected ? null : r)}
+                  >
+                    <div className="attr-role">
+                      <b>{roleShort(r)}</b>
+                      <em className={targetRow.status}>{targetRow.status}</em>
+                    </div>
+                    <div className="attr-row blue">
+                      <span>B</span>
+                      <strong>{blueRow.remaining.length}</strong>
+                      <small>/{blueRow.totalComfort}</small>
+                    </div>
+                    <div className="attr-row red">
+                      <span>R</span>
+                      <strong>{redRow.remaining.length}</strong>
+                      <small>/{redRow.totalComfort}</small>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -383,6 +536,17 @@ export function DraftBoard({
               </button>
             ))}
           </div>
+          {enemyPinchRow && (
+            <button
+              type="button"
+              className="pinch-chip"
+              onClick={() => setPinchFilter(null)}
+            >
+              Showing enemy {enemyPinchRow.role} comfort (
+              {enemyPinchRow.remaining.length}) · {enemyPinchRow.playerName}{" "}
+              <X size={13} />
+            </button>
+          )}
           <div className="pool">
             {pool.map((c) => (
               <button
@@ -410,6 +574,7 @@ export function DraftBoard({
               onClick={() => {
                 search("");
                 filter("All");
+                setPinchFilter(null);
               }}
             >
               No matching champions · Clear filters
@@ -419,30 +584,45 @@ export function DraftBoard({
         <section className="panel rec">
           <h2>
             <Sparkles />
-            AI recommendations <small>TOP 5</small>
+            AI recommendations <small>2-PLY TOP 5</small>
           </h2>
-          {recommend(d, data).map(({ c, factors, score }) => (
-            <article key={c.id}>
-              <div className="row">
-                {icon(c.id, 32)}
-                <b>{c.name}</b>
-                <strong>{score}</strong>
-                <Button size="sm" onClick={() => act(c.id)}>
-                  Apply
-                </Button>
-              </div>
-              <div className="factors">
-                {factors.map((v, i) => (
-                  <div key={i} title={labels[i] + ": " + v}>
-                    {labels[i]} <span>{v}</span>
-                    <div>
-                      <i style={{ width: v + "%" }} />
-                    </div>
+          {recommendWithLookahead(d, data).map(
+            ({ c, factors, score, callout, reply }) => (
+              <article key={c.id}>
+                <div className="row rec-head">
+                  {icon(c.id, 32)}
+                  <div className="rec-title">
+                    <b>{c.name}</b>
+                    {callout && <span className="callout">{callout}</span>}
                   </div>
-                ))}
-              </div>
-            </article>
-          ))}
+                  <strong>{score}</strong>
+                  <Button size="sm" onClick={() => act(c.id)}>
+                    Apply
+                  </Button>
+                </div>
+                <div className="factors">
+                  {factors.map((v, i) => (
+                    <div key={i} title={labels[i] + ": " + v}>
+                      {labels[i]} <span>{v}</span>
+                      <div>
+                        <i style={{ width: v + "%" }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {reply && (
+                  <div className="lookahead">
+                    Next reply →{" "}
+                    <span className={reply.side}>
+                      {reply.side.toUpperCase()}{" "}
+                      {reply.kind === "Bans" ? "BAN" : "PICK"} {reply.champion}
+                    </span>{" "}
+                    <small>({reply.score})</small>
+                  </div>
+                )}
+              </article>
+            ),
+          )}
           {!step && (
             <p>
               {done

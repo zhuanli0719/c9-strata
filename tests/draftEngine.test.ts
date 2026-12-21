@@ -1,12 +1,15 @@
 import { expect, it } from "vitest";
 import {
   apply,
+  attrition,
   branch,
+  compProfile,
   complete,
   locks,
   over,
   pinch,
   sequence,
+  showcaseSeries,
   undo,
 } from "../src/domain/draftEngine";
 import { start, full, next, data } from "./fixture";
@@ -79,4 +82,49 @@ it("branches using the correct game sides and all earlier picks", () => {
   expect(d.blueTeamId).toBe(s.games[1].blueTeamId);
   expect(locks(d, "red").size).toBe(10);
   expect(d.moves).toEqual([]);
+});
+it("loads the real C9 vs FLY G5 Silver Scrapes showcase with 40 locks", () => {
+  const d = showcaseSeries(data);
+  expect(d).not.toBeNull();
+  expect(d!.history).toHaveLength(4);
+  expect(d!.ourTeamId).toBe("47351");
+  expect(locks(d!, "blue").size).toBe(40);
+  expect(locks(d!, "red").size).toBe(40);
+  expect(d!.note).toContain("40 Fearless locks");
+});
+it("tracks 5-role Fearless attrition counts and status", () => {
+  const d = showcaseSeries(data)!;
+  const result = attrition(d, data);
+  expect(result.blue).toHaveLength(5);
+  expect(result.red).toHaveLength(5);
+  for (const row of [...result.blue, ...result.red]) {
+    expect(row.burnedComfort + row.remaining.length).toBe(row.totalComfort);
+    expect(["Deep", "Tight", "Pinched"]).toContain(row.status);
+  }
+});
+it("profiles team comp damage split, archetype, and warnings", () => {
+  const adChamps = data.champions
+    .filter((c) => c.damageType === "AD" && !c.tags.includes("ENGAGE"))
+    .slice(0, 3);
+  const picksIdx = sequence
+    .map((s, i) => ({ s, i }))
+    .filter(({ s }) => s.side === "blue" && s.kind === "Picks")
+    .map(({ i }) => i);
+  let d = start;
+  let k = 0;
+  for (let step = 0; step <= picksIdx[2]; step++) {
+    const pickHere = picksIdx.includes(step);
+    const id = pickHere
+      ? adChamps[k++].id
+      : data.champions.find(
+          (c) => !d.moves.includes(c.id) && !adChamps.some((a) => a.id === c.id),
+        )!.id;
+    d = apply(d, id);
+  }
+  const profile = compProfile(d, data, "blue");
+  expect(profile.count).toBe(3);
+  expect(profile.ad).toBe(3);
+  expect(profile.ap).toBe(0);
+  expect(profile.warnings).toContain("Heavy AD");
+  expect(profile.warnings).toContain("No Engage");
 });

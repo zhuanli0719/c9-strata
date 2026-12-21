@@ -1,17 +1,24 @@
 import type { Data, Draft } from "./types";
-import { sequence, locks } from "./draftEngine";
+import { sequence, locks, compProfile } from "./draftEngine";
 import { brief } from "./scouting";
 export function dossier(d: Draft, data: Data) {
   const team = (id: string) => data.teams.find((t) => t.id === id)!;
   const blue = team(d.blueTeamId),
     red = team(d.redTeamId);
+  const badge =
+    (data.live ? "GRID LIVE" : "GRID DATA") +
+    (data.manifest?.gamesCount
+      ? ` · ${data.manifest.gamesCount.toLocaleString()} GAMES`
+      : "");
+  const compLines = (["blue", "red"] as const).map((s) => {
+    const p = compProfile(d, data, s);
+    const label = s === "blue" ? blue.name : red.name;
+    const warn = p.warnings.length ? " · Warnings: " + p.warnings.join(", ") : "";
+    return `- ${label} (${s}): ${p.archetype} · AD ${p.ad} / AP ${p.ap} / MIX ${p.mixed}${warn}`;
+  });
   return [
     "# C9 Strata / " + blue.name + " vs " + red.name,
-    (data.live ? "GRID LIVE" : "DEMO SNAPSHOT") +
-      " · BO" +
-      d.format +
-      " · " +
-      d.rule,
+    badge + " · BO" + d.format + " · " + d.rule,
     ...d.history.flatMap((g) => [
       "## G" +
         g.gameNumber +
@@ -36,6 +43,8 @@ export function dossier(d: Draft, data: Data) {
     ...(["blue", "red"] as const).map(
       (s) => s + " locks: " + ([...locks(d, s)].join(", ") || "None"),
     ),
+    "## Comp Telemetry",
+    ...compLines,
     "## Coach brief",
     ...(blue.id === d.ourTeamId
       ? brief(blue, red, data)

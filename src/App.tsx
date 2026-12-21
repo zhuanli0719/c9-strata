@@ -21,7 +21,12 @@ export default function App({ data }: { data: Data }) {
   const [pair, pick] = useState([d.blueTeamId, d.redTeamId]);
   return (
     <>
-      <Layout tab={tab} go={go} live={data.live} />
+      <Layout
+        tab={tab}
+        go={go}
+        live={data.live}
+        gamesCount={data.manifest?.gamesCount}
+      />
       <main className="frame">
         {tab === 0 ? (
           <DraftBoard

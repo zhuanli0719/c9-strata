@@ -332,7 +332,8 @@ select {
   display: grid;
   grid-template-columns: 1.08fr 1.27fr 1fr;
   gap: 12px;
-  --board: clamp(520px, 65vh, 700px);
+  align-items: start;
+  --board: clamp(500px, 60vh, 660px);
 }
 .squads {
   display: grid;
@@ -825,5 +826,232 @@ details article {
     background: white !important;
     color: black !important;
     color-scheme: light;
+  }
+}
+.showcase-btn {
+  border: 1px solid #009ee066;
+  color: #56cdff;
+}
+.score-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.team-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.comp-strip {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+}
+.comp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+}
+.comp-head b {
+  color: #e4ecfb;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.comp-head span {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dmg-bar {
+  display: flex;
+  height: 5px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #1a2538;
+}
+.dmg-ad {
+  background: #ef4444;
+}
+.dmg-ap {
+  background: #38bdf8;
+}
+.dmg-mix {
+  background: #a855f7;
+}
+.dmg-empty {
+  width: 100%;
+  background: #1f2d44;
+}
+.comp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.comp-tags span {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.tag-on {
+  background: #009ee024;
+  color: #56cdff;
+}
+.tag-off {
+  background: #ffffff06;
+  color: #5c708a;
+}
+.comp-warns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.comp-warns span {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f59e0b1f;
+  color: var(--amber);
+}
+.attrition {
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+}
+.attrition h3 {
+  margin-bottom: 8px;
+  color: #dbe7f8;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.attrition h3 small {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+.attrition-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.attr-card {
+  display: grid;
+  gap: 3px;
+  padding: 6px 7px;
+  border-radius: 6px;
+  background: #080f1e;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.attr-active {
+  border-color: var(--cyan);
+  background: #009ee018;
+}
+.attr-role {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+}
+.attr-role em {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.attr-role em.Deep {
+  color: #10b981;
+  background: #10b9811a;
+}
+.attr-role em.Tight {
+  color: var(--amber);
+  background: #f59e0b1a;
+}
+.attr-role em.Pinched {
+  color: #ff8087;
+  background: #ef444424;
+}
+.attr-row {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 11px;
+}
+.attr-row span {
+  font-size: 9px;
+  font-weight: 700;
+  opacity: 0.8;
+  width: 10px;
+}
+.attr-row strong {
+  color: inherit;
+  font-size: 13px;
+}
+.attr-row small {
+  font-size: 10px;
+}
+.pinch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #009ee024;
+  border: 1px solid #009ee055;
+  color: #66d2ff;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rec-head {
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.rec-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.rec-title b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.callout {
+  display: inline-block;
+  width: fit-content;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.35px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f59e0b1f;
+  color: var(--amber);
+}
+.lookahead {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-top: 2px;
+}
+.lookahead span {
+  font-weight: 650;
+}
+@media (max-width: 520px) {
+  .attrition-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

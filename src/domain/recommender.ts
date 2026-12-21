@@ -1,5 +1,14 @@
-import { locks, other, over, pinch, selected, sequence } from "./draftEngine";
-import type { Data, Draft } from "./types";
+import {
+  apply,
+  attrition,
+  locks,
+  other,
+  over,
+  pinch,
+  selected,
+  sequence,
+} from "./draftEngine";
+import type { Data, Draft, Side } from "./types";
 import { pct } from "./scouting";
 const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 export function recommend(d: Draft, data: Data) {
@@ -60,4 +69,86 @@ export function recommend(d: Draft, data: Data) {
     })
     .sort((a, b) => b.score - a.score || a.c.name.localeCompare(b.c.name))
     .slice(0, 5);
+}
+export type LookaheadReply = {
+  champion: string;
+  side: Side;
+  kind: "Bans" | "Picks";
+  score: number;
+};
+export type RecommendationWithLookahead = ReturnType<
+  typeof recommend
+>[number] & {
+  reply: LookaheadReply | null;
+  callout: string | null;
+};
+export function recommendWithLookahead(
+  d: Draft,
+  data: Data,
+): RecommendationWithLookahead[] {
+  const step = sequence[d.moves.length];
+  if (!step || over(d)) return [];
+  const enemySide = other(step.side);
+  const enemyBefore = attrition(d, data)[enemySide];
+  const enemyPlayers = data.players.filter(
+    (p) => p.teamId === d[`${enemySide}TeamId`],
+  );
+  return recommend(d, data).map((item) => {
+    const next = apply(d, item.c.id);
+    const nextStep = sequence[next.moves.length];
+    const topReply =
+      nextStep && !over(next) ? recommend(next, data)[0] : undefined;
+    const reply: LookaheadReply | null =
+      topReply && nextStep
+        ? {
+            champion: topReply.c.id,
+            side: nextStep.side,
+            kind: nextStep.kind,
+            score: topReply.score,
+          }
+        : null;
+    const enemyAfter = attrition(next, data)[enemySide];
+    let callout: string | null = null;
+    const pinchedRole = enemyAfter.find((after, i) => {
+      const before = enemyBefore[i];
+      return (
+        before.remaining.includes(item.c.id) && after.remaining.length <= 2
+      );
+    });
+    if (pinchedRole) {
+      callout = "PINCHES " + pinchedRole.role.toUpperCase();
+    } else if (item.c.roles.length > 1) {
+      callout =
+        "FLEX " +
+        item.c.roles
+          .slice(0, 2)
+          .map((r) => (r === "Support" ? "Sup" : r === "Jungle" ? "Jg" : r))
+          .join("/");
+    } else {
+      const threat = enemyPlayers
+        .flatMap((p) => p.championPool)
+        .find(
+          (entry) =>
+            entry.championId === item.c.id &&
+            entry.games >= 2 &&
+            pct(entry.wins, entry.games) >= 60,
+        );
+      if (threat) {
+        callout = "DENIES " + pct(threat.wins, threat.games) + "% WR";
+      }
+    }
+    return { ...item, reply, callout };
+  });
+}
+export function autoFill(d: Draft, data: Data): Draft {
+  let cur = d;
+  for (let i = 0; i < 20; i++) {
+    if (over(cur) || cur.moves.length >= 20) break;
+    const top = recommend(cur, data)[0];
+    if (!top) break;
+    const next = apply(cur, top.c.id);
+    if (next === cur) break;
+    cur = next;
+  }
+  return cur;
 }

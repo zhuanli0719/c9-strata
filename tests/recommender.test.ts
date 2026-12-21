@@ -1,7 +1,11 @@
 import { it, expect } from "vitest";
 import { data, full, start, next } from "./fixture";
-import { recommend } from "../src/domain/recommender";
-import { locks, undo } from "../src/domain/draftEngine";
+import {
+  autoFill,
+  recommend,
+  recommendWithLookahead,
+} from "../src/domain/recommender";
+import { locks, showcaseSeries, undo } from "../src/domain/draftEngine";
 it("returns five deterministic normalized scores for both actions", () => {
   for (const d of [start, undo(full, 7), next]) {
     const list = recommend(d, data);
@@ -16,3 +20,25 @@ it("returns five deterministic normalized scores for both actions", () => {
   }
 });
 it("stops at the winner step", () => expect(recommend(full, data)).toEqual([]));
+it("computes deterministic 2-ply lookahead replies and callouts", () => {
+  const d = showcaseSeries(data)!;
+  const list = recommendWithLookahead(d, data);
+  expect(list).toHaveLength(5);
+  expect(list).toEqual(recommendWithLookahead(d, data));
+  for (const item of list) {
+    expect(item.reply).not.toBeNull();
+    expect(["blue", "red"]).toContain(item.reply!.side);
+    expect(["Bans", "Picks"]).toContain(item.reply!.kind);
+    expect(item.callout === null || typeof item.callout === "string").toBe(
+      true,
+    );
+  }
+});
+it("auto-fills 20 legal moves with no duplicates or locked picks", () => {
+  const d = showcaseSeries(data)!;
+  const filled = autoFill(d, data);
+  expect(filled.moves).toHaveLength(20);
+  expect(new Set(filled.moves).size).toBe(20);
+  const blocked = locks(d, "blue");
+  expect(filled.moves.some((m) => blocked.has(m))).toBe(false);
+});

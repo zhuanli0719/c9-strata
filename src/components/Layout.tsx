@@ -20,13 +20,18 @@ export function Button({
 }
 export function Layout({
   live,
+  gamesCount,
   tab,
   go,
 }: {
   live: boolean;
+  gamesCount?: number;
   tab: number;
   go: (n: number) => void;
 }) {
+  const badgeLabel =
+    (live ? "GRID LIVE" : "GRID DATA") +
+    (gamesCount ? ` · ${gamesCount.toLocaleString()} GAMES` : "");
   return (
     <header>
       <div className="frame row">
@@ -46,9 +51,7 @@ export function Layout({
             </button>
           ))}
         </nav>
-        <span className={"badge " + (live ? "green" : "amber")}>
-          ● {live ? "GRID LIVE" : "DEMO SNAPSHOT"}
-        </span>
+        <span className="badge green">● {badgeLabel}</span>
       </div>
     </header>
   );
