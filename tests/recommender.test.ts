@@ -42,3 +42,14 @@ it("auto-fills 20 legal moves with no duplicates or locked picks", () => {
   const blocked = locks(d, "blue");
   expect(filled.moves.some((m) => blocked.has(m))).toBe(false);
 });
+it("produces deterministic FP1 (step 6) and R5 (step 19) priority recommendations", () => {
+  const d = showcaseSeries(data)!;
+  const atFP1 = { ...d, moves: autoFill(d, data).moves.slice(0, 6) };
+  const atR5 = { ...d, moves: autoFill(d, data).moves.slice(0, 19) };
+  for (const state of [atFP1, atR5]) {
+    const res = recommendWithLookahead(state, data);
+    expect(res).toHaveLength(5);
+    expect(res).toEqual(recommendWithLookahead(state, data));
+    expect(res.every((r) => r.score >= 0 && r.score <= 100)).toBe(true);
+  }
+});

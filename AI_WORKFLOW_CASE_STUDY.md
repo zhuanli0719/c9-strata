@@ -1,36 +1,43 @@
 # C9 Strata · Best AI-Driven Workflow Story ($1,000 Bonus)
 
-## The Mistake That a Green Build Missed
+## Two Real Data Bugs That a Green Build Missed
 
-The brief called for a role-by-role Fearless warning. A sample GRID result listed five players in familiar lane order, but the event schema did not actually promise that order. The first aggregate put Vulcan in Top and Blaber in Mid. The program compiled, and both names were real. The coaching advice would still have been wrong.
+### Catch #1 — Silent Role-Order Corruption
+The brief called for a role-by-role Fearless warning. A sample GRID result listed five players in familiar lane order, but the event schema did not actually promise that order. Our first build compiled cleanly with zero errors—yet silently placed Vulcan in Top and Blaber in Mid. Real player names, completely wrong coaching advice.
 
-Our AI coding workflow compared roster samples with the first full aggregation, replaced array positions with a player-by-club vote across champion role priors, and added a Cloud9 regression assertion covering all five roles (`Thanatos`, `Blaber`, `Loki`, `Zven`, `Vulcan`). Role attribution remains an explicit inference: flex picks and substitutes can shift it, so the UI reports historical pool depth rather than claiming an official lineup.
+We caught it by cross-checking roster samples against the full aggregation, replaced array positions with a player-by-club plurality vote across champion role priors, and locked it down with a Cloud9 regression test covering all five starters (`Thanatos`, `Blaber`, `Loki`, `Zven`, `Vulcan`).
 
-## Engineering Workflow & Concrete Verification
+### Catch #2 — PvE-Inflated `damagePercentage` in Stage 1 ETL
+When we added pro carry metrics (`DMG%`, `GOLD%`, `KP%`, `Vis/m`), our very first sanity check on real Cloud9 Kia series `2953533` printed something suspicious: **Blaber (Lee Sin) showed `36.6%` damage while Zven (Corki) showed `21.0%`**. Inspecting the raw `series-ended-game` payload revealed `damageDealtTargets: []`—meaning GRID's `damagePercentage` in this feed includes **PvE/objective/minion damage**, heavily inflating junglers over laners.
 
-1. **WebStorm project setup.** Configured WebStorm 2026.3.2 (`.idea/` committed with private workspace files excluded) with four shared npm run configurations (`Dev Server`, `Run Tests`, `Build GRID Aggregates`, and `Production Build`) under `.idea/runConfigurations/`. The specification became executable gates: exact 20-step pick/ban order, identity-aware side swaps, legal undo, deterministic recommendations, and strict GRID data isolation.
-2. **Schema before implementation.** Inspected all six CSV headers and the first ten decompressed event envelopes. An envelope contains multiple actions. The parser counts tower destruction rather than its duplicate completion notification, uses final draft actions and the game clock (not elapsed wall time), and skipped one invalid session with six named champions on one side and four on the other instead of imputing it.
-3. **High-signal product upgrades.** Following a judging-criteria audit against Category 2 (draft speed, coach clarity, and immediate "wow" factor), we shipped four targeted upgrades in one focused pass:
-   - One-click **`C9 vs FLY G5 (2–2)`** showcase loading real LCS Split 2 Playoffs Game 5 (`seriesId 2953533`, 40 Fearless locks).
-   - Interactive **5-Role Fearless Attrition Matrix** with click-to-filter enemy comfort isolation in the Champion Pool.
-   - **Live Comp Telemetry** strip under both teams (`AD`/`AP`/`MIXED` stacked bar, archetype label, tactical badges, and `Heavy AD` / `Heavy AP` / `No Engage` / `No Frontline` warnings) plus matching Markdown dossier export.
-   - **2-Ply Opponent Lookahead** (`Next reply → BLUE PICK Gnar (55)` + `PINCHES` / `FLEX` / `DENIES` callouts) and one-click **`Auto-Fill`**, plus instant-render Recharts charts (`isAnimationActive={false}`) so tempo curves render completely on tab switch.
-4. **Independent headless verification.** Playwright/Edge verified `● GRID LIVE · 1,738 GAMES`, zero console errors, zero horizontal overflow across `390px`, `1280×720`, and `1440×900`, `C9 vs FLY G5 (2–2)` (40 `FEARLESS` badges), attrition filter chip toggling, `Auto-Fill` reaching 20 legal moves, G1→G2 lock transitions, branch save/restore, Markdown export containing `## Comp Telemetry`, Macro Scouting charts, and Series Archive replay.
+Instead of mislabeling it as champion `DMG%` and misleading coaches, we:
+1. Labeled the column honestly as **`TOT DMG%*`** with an explanatory tooltip and footnote.
+2. Ranked **`CARRY`** strictly by **`GOLD%` + `KP%`** across carry lanes (`Top` / `Mid` / `Bot`).
+3. Added regression assertions verifying `depth(c9, data)` flags **exactly one** Primary Carry.
+
+## Engineering Workflow & Verification
+
+1. **WebStorm project setup.** Configured WebStorm 2026.3.2 (`.idea/` committed, private workspace files excluded) with four shared npm run configurations (`Dev Server`, `Run Tests`, `Build GRID Aggregates`, and `Production Build`) under `.idea/runConfigurations/`.
+2. **Deep GRID ETL extraction (`f56dc7a`).** Parsed all 745 `.jsonl.zst` series sequentially via Node 24 built-in zstd (`badLines: 0`, `skipped: 1`, `failed: 0`, `363 MiB` peak RSS) to extract `<15m` kill coordinates (`12×12` grid), `GD@15` from mid-game `netWorth` snapshots (`900–1020s`), turret plates by lane, river scuttles, Baron Power Plays, `draftActions` priority (`FP1` / `P1 Ban` / `R5`), and per-player resource/vision stats.
+3. **Interactive tactical product & motion system (Stage 2).** Built the frosted-glass, spring-motion UI (`cubic-bezier(0.22, 1, 0.36, 1)`, `prefers-reduced-motion` aware) featuring the **Summoner's Rift Tactical Map** (`RiftMap.tsx`), `FP1`/`R5` recommender signals, **5-Role Fearless Attrition Matrix**, **2-Ply Lookahead + `Auto-Fill`**, **Live Comp Telemetry**, and `GD@15` + Strongside archive badges.
+4. **End-to-end verification.** Playwright + Microsoft Edge verified live data badges, zero console errors, zero horizontal overflow at `390px` / `1280×720` / `1440×900`, `C9 vs FLY G5 (2–2)` (40 locks), attrition filter chip toggle, `Auto-Fill` (20 moves), `RiftMap` + `First Bloods` pill, G1→G2 lock transitions, branch save/restore, Markdown export (`## Comp Telemetry` + `## Early Map & Draft DNA`), and Series Archive replay.
 
 ## Visual Proof
 
-![C9 Strata — G5 Silver Scrapes Fearless War Room](docs/screenshots/01-fearless-war-room-g5.png)
+![Interactive Summoner's Rift Tactical Map & Macro Scouting](docs/screenshots/02-macro-scouting.png)
 
-| Macro Scouting Comparison | Series Archive & Replay Branching |
+| Fearless Draft War Room (G5 · 40 Locks) | Series Archive (`GD@15` & Strongside) |
 | --- | --- |
-| ![Macro Scouting](docs/screenshots/02-macro-scouting.png) | ![Series Archive](docs/screenshots/03-series-archive.png) |
+| ![Fearless Draft War Room](docs/screenshots/01-fearless-war-room-g5.png) | ![Series Archive](docs/screenshots/03-series-archive.png) |
+
+![Draft Priority DNA & Role Pool Carry Table](docs/screenshots/04-draft-priority-and-carry.png)
 
 ## Reproduction Card
 
-- **Live production URL:** https://c9-strata.vercel.app (Vercel production build `READY` in ~17s, public HTTP 200, no auth wall)
-- **Repository:** https://github.com/zhuanli0719/c9-strata (`main`, zero raw GRID files tracked)
-- **Local GRID ETL:** Node 24.22.1 · 745 series files read sequentially · 1,738 accepted games · 45 teams · 156 champions · ~325 MiB peak RSS
-- **Committed offline snapshot:** 16 organizations · 182 complete multi-game series · 540 games (displayed as `GRID DATA · 540 GAMES`)
-- **Automated tests:** Vitest **4/4 files, 23/23 tests passing** (`1.38s`) covering draft order, Hard/Soft/Standard locks, G5 showcase (40 locks), 5-role attrition, comp telemetry warnings, deterministic 2-ply lookahead, `Auto-Fill`, scouting briefs, and ETL parsing
-- **Production build:** `tsc --noEmit && vite build` — 0 TypeScript errors, 0 chunk warnings (`4.77s`)
-- **IDE & toolchain:** WebStorm 2026.3.2 (`.idea/runConfigurations/*.xml`), Codex CLI for initial scaffolding/data inspection, Playwright + Microsoft Edge for end-to-end smoke checks and 1440p visual verification
+- **Live production URL:** https://c9-strata.vercel.app (public HTTP 200, zero auth wall)
+- **Repository:** https://github.com/zhuanli0719/c9-strata (`main`, `BAD_TRACKED_COUNT=0`)
+- **Full local GRID ETL:** Node 24.22.1 · 745 series · 1,738 games · 45 teams · 156 champions · `363 MiB` peak RSS
+- **Committed offline snapshot:** 16 organizations · 182 series · 540 games (`teams.json` 109.5 KB)
+- **Automated tests:** Vitest **4/4 files, 28/28 tests passing** (`1.13s`)
+- **Production build:** `tsc --noEmit && vite build` — 0 errors, 0 chunk warnings (`3.10s`)
+- **IDE & toolchain:** WebStorm 2026.3.2 (`.idea/runConfigurations/*.xml`), Codex CLI for initial scaffolding, Playwright + Microsoft Edge for end-to-end smoke checks and 1440p visual verification

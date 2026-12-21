@@ -2,7 +2,7 @@ import { useState } from "react";
 import { GitBranch } from "lucide-react";
 import { sides, type Draft, type Data } from "../domain/types";
 import { branch } from "../domain/draftEngine";
-import { duration } from "../domain/scouting";
+import { duration, formatGold } from "../domain/scouting";
 import { Avatar } from "./ChampionAvatar";
 import { Button } from "./Layout";
 export function ArchiveView({
@@ -118,6 +118,21 @@ export function ArchiveView({
                 <b className={g.winnerSide}>
                   {name(g[`${g.winnerSide}TeamId`])} won
                 </b>
+                {g.goldDiff15 != null && (
+                  <span
+                    className={
+                      "badge " + (g.goldDiff15 >= 0 ? "blue" : "red")
+                    }
+                  >
+                    GD@15 {formatGold(Math.abs(g.goldDiff15))}{" "}
+                    {g.goldDiff15 >= 0 ? "Blue" : "Red"}
+                  </span>
+                )}
+                {g.laneBias && g.laneBias !== "Even" && (
+                  <span className="badge amber">
+                    {g.laneBias} Strongside
+                  </span>
+                )}
                 {(["Blood", "Tower", "Dragon", "Baron"] as const).map((k) => (
                   <span key={k} className={"badge " + g[`first${k}Side`]}>
                     1st {k} · {g[`first${k}Side`] || "—"}

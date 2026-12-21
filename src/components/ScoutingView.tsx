@@ -14,10 +14,18 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { ArrowLeftRight, ScanEye } from "lucide-react";
-import { depth, brief, metrics, rate, duration, pct } from "../domain/scouting";
+import { ArrowLeftRight, Crown, ScanEye, Sparkles } from "lucide-react";
+import {
+  depth,
+  brief,
+  metrics,
+  rate,
+  formatGold,
+  pct,
+} from "../domain/scouting";
 import { sides, type Team, type Data } from "../domain/types";
 import { Avatar } from "./ChampionAvatar";
+import { RiftMap } from "./RiftMap";
 export function ScoutingView({
   data,
   pair,
@@ -94,8 +102,10 @@ export function ScoutingView({
               <b>{t.name}</b>
               {[
                 ["Series WR", m.count ? m.series + "%" : "—"],
+                ["GD@15", formatGold(t.avgGoldDiff15 ?? 0)],
+                ["Baron PP", formatGold(t.avgBaronPowerPlay ?? 0)],
                 ["Blue − Red", m.delta + " pp"],
-                ["Avg game", duration(t.avgDurationSec)],
+                ["Vis / min", (t.avgVisionPerMin ?? 0).toFixed(1)],
                 ["Readiness", m.readiness + "/100"],
               ].map(([l, v]) => (
                 <div key={l}>
@@ -107,6 +117,7 @@ export function ScoutingView({
           );
         })}
       </div>
+      <RiftMap ours={a} enemy={b} />
       <div className="charts">
         {[
           <RadarChart data={objectives} outerRadius="68%">
@@ -194,30 +205,85 @@ export function ScoutingView({
           </p>
         ))}
       </section>
+      <div className="priority-grid">
+        {teams.map((t, i) => (
+          <section key={t.id} className={"panel priority-card " + sides[i]}>
+            <h2>
+              <Sparkles />
+              {t.name} · Draft priority DNA
+            </h2>
+            {(
+              [
+                ["FP1 First Picks", t.draftPriority?.firstPicks ?? []],
+                ["P1 Bans", t.draftPriority?.phase1Bans ?? []],
+                ["R5 Last Counters", t.draftPriority?.lastPicks ?? []],
+              ] as const
+            ).map(([label, items]) => (
+              <div className="priority-row" key={label}>
+                <small>{label}</small>
+                <div className="priority-chips">
+                  {items.length ? (
+                    items.slice(0, 3).map((item) => {
+                      const champ = data.champions.find(
+                        (c) => c.id === item.champ,
+                      );
+                      return (
+                        <span className="p-chip" key={item.champ}>
+                          {champ && <Avatar c={champ} size={20} />}
+                          {item.champ} <em>{item.count}</em>
+                        </span>
+                      );
+                    })
+                  ) : (
+                    <span className="muted-sm">—</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
       {teams.map((t, i) => (
         <section className="panel tableWrap" key={i}>
-          <h2 className={sides[i]}>{t.name} · Role pool depth</h2>
+          <h2 className={sides[i]}>{t.name} · Role pool &amp; carry DNA</h2>
           <table>
             <thead>
               <tr>
-                {[
-                  "Role",
-                  "Player",
-                  "Unique",
-                  "Comfort ≥3",
-                  "Depth",
-                  "Top 4 · Win rate",
-                ].map((k) => (
-                  <th key={k}>{k}</th>
-                ))}
+                <th>Role</th>
+                <th>Player</th>
+                <th>GOLD%</th>
+                <th>KP%</th>
+                <th title="GRID total output share incl. PvE/objectives; champion-only breakdown not provided in feed">
+                  TOT DMG%*
+                </th>
+                <th>Vis/m</th>
+                <th>Comfort ≥3</th>
+                <th>Depth</th>
+                <th>Top 4 · Win rate</th>
               </tr>
             </thead>
             <tbody>
               {depth(t, data).map((r) => (
                 <tr key={r.role}>
                   <td>{r.role}</td>
-                  <td>{r.name}</td>
-                  <td>{r.pool.length}</td>
+                  <td>
+                    <span className="player-cell">
+                      {r.name}
+                      {r.primaryCarry && (
+                        <span className="carry-badge" title="Highest GOLD% + KP% carry lane">
+                          <Crown size={10} /> CARRY
+                        </span>
+                      )}
+                    </span>
+                  </td>
+                  <td>{r.avgGoldPct ? r.avgGoldPct.toFixed(1) + "%" : "—"}</td>
+                  <td>{r.avgKpPct ? r.avgKpPct.toFixed(1) + "%" : "—"}</td>
+                  <td title="GRID total output share incl. PvE/objectives">
+                    {r.avgDmgPct ? r.avgDmgPct.toFixed(1) + "%" : "—"}
+                  </td>
+                  <td>
+                    {r.avgVisionPerMin ? r.avgVisionPerMin.toFixed(2) : "—"}
+                  </td>
                   <td>{r.comfort}</td>
                   <td className={r.level}>{r.level}</td>
                   <td className="pool-cell">
@@ -225,7 +291,11 @@ export function ScoutingView({
                       {r.pool.slice(0, 4).map((c) => (
                         <span className="stat" key={c.championId}>
                           <Avatar
-                            c={data.champions.find((x) => x.id === c.championId)!}
+                            c={
+                              data.champions.find(
+                                (x) => x.id === c.championId,
+                              )!
+                            }
                             size={25}
                           />
                           {c.championId} {pct(c.wins, c.games)}%
@@ -237,6 +307,11 @@ export function ScoutingView({
               ))}
             </tbody>
           </table>
+          <p className="table-footnote">
+            *TOT DMG% reflects GRID total output share (including
+            objectives/PvE); Primary Carry is ranked strictly by GOLD% and KP%
+            across Top/Mid/Bot.
+          </p>
         </section>
       ))}
     </>

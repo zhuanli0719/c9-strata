@@ -28,32 +28,34 @@ export default function App({ data }: { data: Data }) {
         gamesCount={data.manifest?.gamesCount}
       />
       <main className="frame">
-        {tab === 0 ? (
-          <DraftBoard
-            data={data}
-            d={d}
-            set={(next) => {
-              set(next);
-              pick(
-                next.blueTeamId === next.ourTeamId
-                  ? [next.blueTeamId, next.redTeamId]
-                  : [next.redTeamId, next.blueTeamId],
-              );
-            }}
-          />
-        ) : tab === 1 ? (
-          <ScoutingView data={data} pair={pair} pick={pick} />
-        ) : (
-          <ArchiveView
-            data={data}
-            open={(next) => {
-              set(next);
-              pick([next.blueTeamId, next.redTeamId]);
-              go(0);
-              window.scrollTo(0, 0);
-            }}
-          />
-        )}
+        <div key={tab} className="view-stage">
+          {tab === 0 ? (
+            <DraftBoard
+              data={data}
+              d={d}
+              set={(next) => {
+                set(next);
+                pick(
+                  next.blueTeamId === next.ourTeamId
+                    ? [next.blueTeamId, next.redTeamId]
+                    : [next.redTeamId, next.blueTeamId],
+                );
+              }}
+            />
+          ) : tab === 1 ? (
+            <ScoutingView data={data} pair={pair} pick={pick} />
+          ) : (
+            <ArchiveView
+              data={data}
+              open={(next) => {
+                set(next);
+                pick([next.blueTeamId, next.redTeamId]);
+                go(0);
+                window.scrollTo(0, 0);
+              }}
+            />
+          )}
+        </div>
       </main>
       <pre className="print">{dossier(d, data)}</pre>
     </>

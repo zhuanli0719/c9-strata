@@ -54,9 +54,19 @@ export function recommend(d: Draft, data: Data) {
             Math.max(1, deltas.length),
       );
       const affinity = team.topPicks.indexOf(c.id);
+      const fpHit =
+        d.moves.length === 6 &&
+        (team.draftPriority?.firstPicks.some((p) => p.champ === c.id) ||
+          (c.firstPickCount ?? 0) >= 15);
+      const r5Hit =
+        d.moves.length === 19 &&
+        (team.draftPriority?.lastPicks.some((p) => p.champ === c.id) ||
+          (c.lastPickCount ?? 0) >= 10);
+      const slotBonus = fpHit || r5Hit ? 12 : 0;
       const fit = clamp(
         0.7 * pct(c[`${target}Wins`] + 2, c[`${target}Games`] + 4) +
-          (affinity < 0 ? 0 : 30 - affinity),
+          (affinity < 0 ? 0 : 30 - affinity) +
+          slotBonus,
       );
       const factors = [pressure, balance, synergy, fit];
       const score = clamp(
@@ -93,6 +103,7 @@ export function recommendWithLookahead(
   const enemyPlayers = data.players.filter(
     (p) => p.teamId === d[`${enemySide}TeamId`],
   );
+  const activeTeam = data.teams.find((t) => t.id === d[`${step.side}TeamId`])!;
   return recommend(d, data).map((item) => {
     const next = apply(d, item.c.id);
     const nextStep = sequence[next.moves.length];
@@ -135,6 +146,22 @@ export function recommendWithLookahead(
         );
       if (threat) {
         callout = "DENIES " + pct(threat.wins, threat.games) + "% WR";
+      } else if (
+        d.moves.length === 6 &&
+        (activeTeam.draftPriority?.firstPicks.some(
+          (p) => p.champ === item.c.id,
+        ) ||
+          (item.c.firstPickCount ?? 0) >= 15)
+      ) {
+        callout = "FP1 PRIORITY";
+      } else if (
+        d.moves.length === 19 &&
+        (activeTeam.draftPriority?.lastPicks.some(
+          (p) => p.champ === item.c.id,
+        ) ||
+          (item.c.lastPickCount ?? 0) >= 10)
+      ) {
+        callout = "R5 COUNTER";
       }
     }
     return { ...item, reply, callout };

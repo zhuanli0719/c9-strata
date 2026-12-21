@@ -4,19 +4,62 @@ export const pct = (w: number, g: number) =>
 export const rate = (t: Team, s: Side) => pct(t[`${s}Wins`], t[`${s}Games`]);
 export const duration = (s: number) =>
   Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+export const formatGold = (v: number) => {
+  const rounded = Math.round(v);
+  if (!rounded) return "0g";
+  const sign = rounded > 0 ? "+" : "−";
+  const abs = Math.abs(rounded);
+  return abs >= 1000
+    ? `${sign}${(abs / 1000).toFixed(1)}k`
+    : `${sign}${abs}g`;
+};
+export function zoneLabel(gx: number, gy: number): string {
+  if (gx <= 2 && gy <= 2) return "Blue Base";
+  if (gx >= 9 && gy >= 9) return "Red Base";
+  const river = Math.abs(gx + gy - 11) <= 1;
+  if (river) {
+    if (gx >= 3 && gx <= 4 && gy >= 6 && gy <= 8) return "Top River / Grubs";
+    if (gx >= 7 && gx <= 8 && gy >= 3 && gy <= 5) return "Bot River / Dragon";
+    return "Mid Lane";
+  }
+  if (gx <= 2 || gy >= 9) return "Top Lane";
+  if (gy <= 2 || gx >= 9) return "Bot Lane";
+  if (Math.abs(gx - gy) <= 1) return "Mid Lane";
+  return gx < gy ? "Top Jungle" : "Bot Jungle";
+}
 export function depth(t: Team, data: Data) {
-  return roles.map((role) => {
+  const base = roles.map((role) => {
     const p = data.players.find((p) => p.teamId === t.id && p.role === role);
     const pool = p?.championPool ?? [];
     const comfort = pool.filter((c) => c.games >= 3).length;
+    const avgGoldPct = p?.avgGoldPct ?? 0;
+    const avgKpPct = p?.avgKpPct ?? 0;
+    const avgDmgPct = p?.avgDmgPct ?? 0;
+    const avgVisionPerMin = p?.avgVisionPerMin ?? 0;
     return {
       role,
       name: p?.name ?? "No starter",
       pool,
       comfort,
+      avgGoldPct,
+      avgKpPct,
+      avgDmgPct,
+      avgVisionPerMin,
+      carryScore: avgGoldPct + avgKpPct * 0.2,
       level: comfort >= 6 ? "Deep" : comfort >= 3 ? "Standard" : "Shallow",
     };
   });
+  const bestCarry = base
+    .filter(
+      (r) =>
+        (r.role === "Top" || r.role === "Mid" || r.role === "Bot") &&
+        r.avgGoldPct > 0,
+    )
+    .sort((a, b) => b.carryScore - a.carryScore)[0];
+  return base.map(({ carryScore: _score, ...r }) => ({
+    ...r,
+    primaryCarry: Boolean(bestCarry && bestCarry.role === r.role),
+  }));
 }
 export function metrics(t: Team, data: Data) {
   const series = data.series_index.filter(
@@ -100,5 +143,24 @@ export function brief(ours: Team, enemy: Team, data: Data) {
       " picks with 3+ games), then pressure " +
       rows[1].role +
       ".",
+    (() => {
+      const carry = rows.find((r) => r.primaryCarry);
+      const bias = enemy.sideBias;
+      const lean = !bias
+        ? "Neutral early map"
+        : bias.topsidePct >= 52
+          ? `Topside strongside (${bias.topsidePct}%, ${bias.topScuttlePct}% top scuttle)`
+          : bias.topsidePct <= 48
+            ? `Botside strongside (${100 - bias.topsidePct}%, ${bias.botScuttlePct}% bot scuttle)`
+            : `Balanced map (${bias.topsidePct}% top / ${100 - bias.topsidePct}% bot)`;
+      const gd =
+        enemy.avgGoldDiff15 != null
+          ? ` · GD@15 ${formatGold(enemy.avgGoldDiff15)}`
+          : "";
+      const carryTxt = carry
+        ? ` · Primary carry: ${carry.name} (${carry.role}, ${carry.avgGoldPct}% GOLD / ${carry.avgKpPct}% KP)`
+        : "";
+      return `Early map & carry: ${lean}${gd}${carryTxt}.`;
+    })(),
   ];
 }

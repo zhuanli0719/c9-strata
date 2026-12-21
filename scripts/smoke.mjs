@@ -64,6 +64,8 @@ try {
   assert.match(md, /## Comp Telemetry/);
   await click("Macro Scouting");
   await page.locator(".recharts-surface").first().waitFor();
+  await page.locator(".rift-panel .rift-svg").waitFor();
+  await click("First Bloods");
   await check();
   await click("Series Archive");
   await page.locator("summary").first().click();

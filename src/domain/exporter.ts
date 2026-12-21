@@ -1,6 +1,6 @@
 import type { Data, Draft } from "./types";
 import { sequence, locks, compProfile } from "./draftEngine";
-import { brief } from "./scouting";
+import { brief, formatGold } from "./scouting";
 export function dossier(d: Draft, data: Data) {
   const team = (id: string) => data.teams.find((t) => t.id === id)!;
   const blue = team(d.blueTeamId),
@@ -45,6 +45,13 @@ export function dossier(d: Draft, data: Data) {
     ),
     "## Comp Telemetry",
     ...compLines,
+    "## Early Map & Draft DNA",
+    ...[blue, red].map((t) => {
+      const fp1 = t.draftPriority?.firstPicks[0]?.champ ?? "—";
+      const r5 = t.draftPriority?.lastPicks[0]?.champ ?? "—";
+      const topPct = t.sideBias?.topsidePct ?? 50;
+      return `- ${t.name}: GD@15 ${formatGold(t.avgGoldDiff15 ?? 0)} · Baron PP ${formatGold(t.avgBaronPowerPlay ?? 0)} · Topside ${topPct}% · FP1 ${fp1} · R5 ${r5}`;
+    }),
     "## Coach brief",
     ...(blue.id === d.ourTeamId
       ? brief(blue, red, data)

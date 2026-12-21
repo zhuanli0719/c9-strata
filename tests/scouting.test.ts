@@ -1,6 +1,13 @@
 import { it, expect } from "vitest";
 import { data } from "./fixture";
-import { brief, metrics, rate, depth } from "../src/domain/scouting";
+import {
+  brief,
+  metrics,
+  rate,
+  depth,
+  formatGold,
+  zoneLabel,
+} from "../src/domain/scouting";
 const t = data.teams.find((t) => t.id === "47351")!;
 it("computes side rates, delta and breadth", () => {
   const sample = { ...t, blueGames: 10, blueWins: 7, redGames: 4, redWins: 1 };
@@ -34,13 +41,24 @@ it("counts series by club even when sides switch", () => {
     }).series,
   ).toBe(100);
 });
-it("generates four actionable brief lines", () => {
+it("generates five actionable brief lines", () => {
   const lines = brief(data.teams[0], t, data);
-  expect(lines).toHaveLength(4);
+  expect(lines).toHaveLength(5);
   expect(lines[0].match(/games/g)).toHaveLength(3);
   expect(lines[1]).toMatch(/Choose (Blue|Red)/);
   expect(lines[2]).toMatch(/Baron|Herald/);
   expect(lines[3]).toContain("G3");
+  expect(lines[4]).toMatch(/Primary carry:/);
+});
+it("identifies exactly one primary carry on Cloud9 Kia and formats map zones", () => {
+  const rows = depth(t, data);
+  expect(rows.filter((r) => r.primaryCarry)).toHaveLength(1);
+  expect(formatGold(2400)).toBe("+2.4k");
+  expect(formatGold(-1501)).toBe("−1.5k");
+  expect(zoneLabel(0, 0)).toBe("Blue Base");
+  expect(zoneLabel(11, 11)).toBe("Red Base");
+  expect(zoneLabel(4, 7)).toBe("Top River / Grubs");
+  expect(zoneLabel(7, 4)).toBe("Bot River / Dragon");
 });
 it("ships a substantial demo", () => {
   expect(data.teams.length).toBeGreaterThanOrEqual(12);
