@@ -39,11 +39,15 @@ try {
   }
   await click("C9 vs FLY G5 (2–2)");
   assert.equal(await page.locator(".pool em").count(), 40);
+  await click("Huddle Brief");
+  await page.locator(".huddle-card").waitFor();
+  await click("Start G5");
   await page.locator(".attr-card").nth(2).click();
   await page.locator(".pinch-chip").waitFor();
   await page.locator(".pinch-chip").click();
   await click("Auto-Fill");
   assert.equal(await page.locator(".track svg").count(), 20);
+  await page.locator(".matchup-bar").waitFor();
   await click("Reset Game");
   await page.locator(".showcase-btn").waitFor();
   page.once("dialog", (dialog) => dialog.accept());

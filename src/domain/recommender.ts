@@ -8,8 +8,8 @@ import {
   selected,
   sequence,
 } from "./draftEngine";
-import type { Data, Draft, Side } from "./types";
-import { pct } from "./scouting";
+import type { Data, Draft, Role, Side } from "./types";
+import { metrics, pct } from "./scouting";
 const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 export function recommend(d: Draft, data: Data) {
   const step = sequence[d.moves.length];
@@ -178,4 +178,38 @@ export function autoFill(d: Draft, data: Data): Draft {
     cur = next;
   }
   return cur;
+}
+export type HuddleBrief = {
+  gameNumber: number;
+  recommendedSide: Side;
+  sideEdgePp: number;
+  pinchedRoles: { role: Role; playerName: string; remaining: string[] }[];
+  topBans: { champion: string; score: number; callout: string | null }[];
+  lockedCount: number;
+};
+export function huddleBrief(d: Draft, data: Data): HuddleBrief {
+  const enemySide: Side = d.blueTeamId === d.ourTeamId ? "red" : "blue";
+  const ourTeam = data.teams.find((t) => t.id === d.ourTeamId)!;
+  const delta = metrics(ourTeam, data).delta;
+  const recommendedSide: Side = delta >= 0 ? "blue" : "red";
+  const pinchedRoles = attrition(d, data)
+    [enemySide].slice()
+    .sort((a, b) => a.remaining.length - b.remaining.length)
+    .slice(0, 2)
+    .map(({ role, playerName, remaining }) => ({
+      role,
+      playerName,
+      remaining,
+    }));
+  const topBans = recommendWithLookahead(d, data)
+    .slice(0, 3)
+    .map(({ c, score, callout }) => ({ champion: c.id, score, callout }));
+  return {
+    gameNumber: d.history.length + 1,
+    recommendedSide,
+    sideEdgePp: Math.abs(delta),
+    pinchedRoles,
+    topBans,
+    lockedCount: locks(d, d.blueTeamId === d.ourTeamId ? "blue" : "red").size,
+  };
 }

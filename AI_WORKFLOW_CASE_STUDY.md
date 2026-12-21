@@ -20,13 +20,16 @@ Instead of mislabeling it as champion `DMG%` and misleading coaches, we:
 1. **WebStorm project setup.** Configured WebStorm 2026.3.2 (`.idea/` committed, private workspace files excluded) with four shared npm run configurations (`Dev Server`, `Run Tests`, `Build GRID Aggregates`, and `Production Build`) under `.idea/runConfigurations/`.
 2. **Deep GRID ETL extraction (`f56dc7a`).** Parsed all 745 `.jsonl.zst` series sequentially via Node 24 built-in zstd (`badLines: 0`, `skipped: 1`, `failed: 0`, `363 MiB` peak RSS) to extract `<15m` kill coordinates (`12×12` grid), `GD@15` from mid-game `netWorth` snapshots (`900–1020s`), turret plates by lane, river scuttles, Baron Power Plays, `draftActions` priority (`FP1` / `P1 Ban` / `R5`), and per-player resource/vision stats.
 3. **Interactive tactical product & motion system (Stage 2).** Built the frosted-glass, spring-motion UI (`cubic-bezier(0.22, 1, 0.36, 1)`, `prefers-reduced-motion` aware) featuring the **Summoner's Rift Tactical Map** (`RiftMap.tsx`), `FP1`/`R5` recommender signals, **5-Role Fearless Attrition Matrix**, **2-Ply Lookahead + `Auto-Fill`**, **Live Comp Telemetry**, and `GD@15` + Strongside archive badges.
-4. **End-to-end verification.** Playwright + Microsoft Edge verified live data badges, zero console errors, zero horizontal overflow at `390px` / `1280×720` / `1440×900`, `C9 vs FLY G5 (2–2)` (40 locks), attrition filter chip toggle, `Auto-Fill` (20 moves), `RiftMap` + `First Bloods` pill, G1→G2 lock transitions, branch save/restore, Markdown export (`## Comp Telemetry` + `## Early Map & Draft DNA`), and Series Archive replay.
+4. **Coach-workflow polish (Stage 3).** Added the frosted **Between-Game 5-Min Huddle** brief (`huddleBrief`), **Enemy Flex Ambiguity Radar** (`flexAlerts`), and live **Win-Condition Matchup Meter** (`compMatchup`), plus embedded real **WebStorm 2026.3.2 + JetBrains Air (Codex `GPT-6.3-Astra`)** evidence with the live Vitest suite passing inside the IDE.
+5. **End-to-end verification.** Playwright + Microsoft Edge verified live data badges, zero console errors, zero horizontal overflow at `390px` / `1280×720` / `1440×900`, `C9 vs FLY G5 (2–2)` (40 locks), `Huddle Brief`, `Matchup Meter`, `Flex Radar`, attrition filter chip toggle, `Auto-Fill` (20 moves), `RiftMap` + `First Bloods` pill, G1→G2 lock transitions, branch save/restore, Markdown export (`## Comp Telemetry` + `## Early Map & Draft DNA`), and Series Archive replay.
 
 ## Visual Proof
 
+![WebStorm 2026.3.2 + JetBrains Air (Codex) + Passing Vitest Runner](docs/screenshots/05-webstorm-air-tests.jpg)
+
 ![Interactive Summoner's Rift Tactical Map & Macro Scouting](docs/screenshots/02-macro-scouting.png)
 
-| Fearless Draft War Room (G5 · 40 Locks) | Series Archive (`GD@15` & Strongside) |
+| Fearless Draft War Room (G5 · 40 Locks · Huddle · Matchup Meter) | Series Archive (`GD@15` & Strongside) |
 | --- | --- |
 | ![Fearless Draft War Room](docs/screenshots/01-fearless-war-room-g5.png) | ![Series Archive](docs/screenshots/03-series-archive.png) |
 
@@ -38,6 +41,6 @@ Instead of mislabeling it as champion `DMG%` and misleading coaches, we:
 - **Repository:** https://github.com/zhuanli0719/c9-strata (`main`, `BAD_TRACKED_COUNT=0`)
 - **Full local GRID ETL:** Node 24.22.1 · 745 series · 1,738 games · 45 teams · 156 champions · `363 MiB` peak RSS
 - **Committed offline snapshot:** 16 organizations · 182 series · 540 games (`teams.json` 109.5 KB)
-- **Automated tests:** Vitest **4/4 files, 28/28 tests passing** (`1.13s`)
-- **Production build:** `tsc --noEmit && vite build` — 0 errors, 0 chunk warnings (`3.10s`)
-- **IDE & toolchain:** WebStorm 2026.3.2 (`.idea/runConfigurations/*.xml`), Codex CLI for initial scaffolding, Playwright + Microsoft Edge for end-to-end smoke checks and 1440p visual verification
+- **Automated tests:** Vitest **4/4 files, 30/30 tests passing** (`draftEngine`, `scouting`, `recommender`, `etlParser`)
+- **Production build:** `tsc --noEmit && vite build` — 0 errors, 0 chunk warnings
+- **IDE & toolchain:** WebStorm 2026.3.2 + **JetBrains Air** (Codex `GPT-6.3-Astra`) with `.idea/runConfigurations/*.xml`, plus Playwright + Microsoft Edge for end-to-end smoke checks and 1440p visual verification

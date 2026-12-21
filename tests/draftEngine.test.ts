@@ -3,8 +3,10 @@ import {
   apply,
   attrition,
   branch,
+  compMatchup,
   compProfile,
   complete,
+  flexAlerts,
   locks,
   over,
   pinch,
@@ -127,4 +129,30 @@ it("profiles team comp damage split, archetype, and warnings", () => {
   expect(profile.ap).toBe(0);
   expect(profile.warnings).toContain("Heavy AD");
   expect(profile.warnings).toContain("No Engage");
+});
+it("detects flex alerts and scores stylistic comp matchups", () => {
+  expect(compMatchup(start, data)).toBeNull();
+  const flexChamp = data.champions.find((c) => c.roles.length > 1)!;
+  const d0 = showcaseSeries(data)!;
+  const d = [
+    data.champions.find((c) => !locks(d0, "blue").has(c.id) && c.id !== flexChamp.id)!,
+    data.champions.filter((c) => !locks(d0, "blue").has(c.id) && c.id !== flexChamp.id)[1],
+    data.champions.filter((c) => !locks(d0, "blue").has(c.id) && c.id !== flexChamp.id)[2],
+    data.champions.filter((c) => !locks(d0, "blue").has(c.id) && c.id !== flexChamp.id)[3],
+    data.champions.filter((c) => !locks(d0, "blue").has(c.id) && c.id !== flexChamp.id)[4],
+    data.champions.filter((c) => !locks(d0, "blue").has(c.id) && c.id !== flexChamp.id)[5],
+  ].reduce((acc, c) => apply(acc, c.id), d0);
+  const picked = !locks(d, "blue").has(flexChamp.id) && !d.moves.includes(flexChamp.id)
+    ? apply(d, flexChamp.id)
+    : apply(d, data.champions.find((c) => !locks(d, "blue").has(c.id) && !d.moves.includes(c.id))!.id);
+  const nextPick = data.champions.find((c) => !locks(picked, "red").has(c.id) && !picked.moves.includes(c.id))!;
+  const both = apply(picked, nextPick.id);
+  if (!locks(d, "blue").has(flexChamp.id) && !d.moves.includes(flexChamp.id)) {
+    expect(flexAlerts(both, data, "blue").some((f) => f.championId === flexChamp.id)).toBe(true);
+  }
+  const m = compMatchup(both, data);
+  expect(m).not.toBeNull();
+  expect(m!.blueScore + m!.redScore).toBe(100);
+  expect(m!.blueScore).toBeGreaterThanOrEqual(35);
+  expect(m!.blueScore).toBeLessThanOrEqual(65);
 });

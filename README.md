@@ -10,15 +10,23 @@ Cloud9 × JetBrains · Sky's The Limit 2026 · Category 2. A static React 19 / T
 
 1. **Interactive Summoner's Rift Early-Game Tactical Map (`<15m` GRID Coordinates):** Aggregates official GRID kill & First Blood positions into a 12×12 tactical grid (`Blue base` bottom-left, `Red base` top-right). Toggle `Compare` / team solo views and `All <15m` / `First Bloods`, hover or click any zone for exact skirmish counts, and read **Topside vs. Botside bias** derived from turret plates and river scuttle control.
 2. **Pro-Grade Scouting KPIs, Draft Priority & Carry DNA:** Tracks **`GD@15`**, **`Baron PP`** (Baron Power Play), **`Vis/min`**, **`FP1 First Picks`**, **`P1 Bans`**, **`R5 Last Counters`**, and per-player **`GOLD%` / `KP%` / `TOT DMG%*` / `Vis/m`** with automatic `CARRY` identification across Top/Mid/Bot.
-3. **One-Click Real LCS G5 Silver Scrapes (40 Fearless Locks):** Click `C9 vs FLY G5 (2–2)` to load the real May 23, 2026 LCS Split 2 Playoffs Game 5 (`seriesId 2953533`) with all 40 champions from Games 1–4 locked under Hard Fearless rules.
-4. **5-Role Fearless Attrition Matrix + 2-Ply AI Lookahead:** Click any role card to isolate the opponent's remaining comfort picks in the Champion Pool. Top-5 AI recommendations integrate real `FP1`/`R5` priority signals, preview the opponent's best next reply (`Next reply → BLUE PICK Gnar (55)`), and pair with `Auto-Fill` + live **`AD`/`AP`/`MIXED` Comp Telemetry** + frosted spring-motion UI (`prefers-reduced-motion` aware).
+3. **One-Click Real LCS G5 Silver Scrapes + 5-Min Between-Game Huddle:** Click `C9 vs FLY G5 (2–2)` to load the real May 23, 2026 LCS Split 2 Playoffs Game 5 (`seriesId 2953533`) with all 40 champions locked. After every game (or via `Huddle Brief`), a sleek frosted **Between-Game 5-Min Huddle** card summarizes recommended side edge, the 2 most-pinched enemy roles, and top 3 opening target actions.
+4. **Flex Ambiguity Radar, Win-Condition Matchup Meter & 2-Ply AI Lookahead:** Flags unfixed multi-role picks (`FLEX Top/Jg/Sup` + `Enemy Flex Radar`), compares Blue vs. Red comp archetypes (`Hard Engage` vs. `Poke / Disengage`) with a live matchup balance meter and game-window indicator, filters enemy comfort picks via the **5-Role Fearless Attrition Matrix**, and integrates real `FP1`/`R5` priority signals with 2-ply opponent lookahead and `Auto-Fill`.
 5. **Series Archive with `GD@15` & Strongside Badges:** Every historical game displays exact `GD@15` lead and `Top`/`Bot Strongside` tags alongside one-click `Branch into Fearless Simulator`.
 
-| Fearless Draft War Room (G5 · 40 Locks) | Series Archive (`GD@15` & Strongside) |
+| Fearless Draft War Room (G5 · 40 Locks · Huddle · Matchup Meter) | Series Archive (`GD@15` & Strongside) |
 | --- | --- |
 | ![Fearless Draft War Room](docs/screenshots/01-fearless-war-room-g5.png) | ![Series Archive](docs/screenshots/03-series-archive.png) |
 
 ![Draft Priority DNA & Role Pool Carry Table](docs/screenshots/04-draft-priority-and-carry.png)
+
+## JetBrains Tools & Verification Proof
+
+Built and verified in **WebStorm 2026.3.2** with **JetBrains Air** (running Codex `GPT-6.3-Astra`) and four shared npm run configurations under `.idea/runConfigurations/` (`Dev Server`, `Run Tests`, `Build GRID Aggregates`, and `Production Build`).
+
+![WebStorm 2026.3.2 + JetBrains Air + Vitest Test Suite](docs/screenshots/05-webstorm-air-tests.jpg)
+
+See [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md) for the full AI-assisted engineering story and real data bugs caught.
 
 ## Quick Start
 

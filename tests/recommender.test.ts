@@ -2,6 +2,7 @@ import { it, expect } from "vitest";
 import { data, full, start, next } from "./fixture";
 import {
   autoFill,
+  huddleBrief,
   recommend,
   recommendWithLookahead,
 } from "../src/domain/recommender";
@@ -52,4 +53,13 @@ it("produces deterministic FP1 (step 6) and R5 (step 19) priority recommendation
     expect(res).toEqual(recommendWithLookahead(state, data));
     expect(res.every((r) => r.score >= 0 && r.score <= 100)).toBe(true);
   }
+});
+it("builds a complete between-game 5-minute huddle brief", () => {
+  const d = showcaseSeries(data)!;
+  const h = huddleBrief(d, data);
+  expect(h.gameNumber).toBe(5);
+  expect(h.lockedCount).toBe(40);
+  expect(["blue", "red"]).toContain(h.recommendedSide);
+  expect(h.pinchedRoles).toHaveLength(2);
+  expect(h.topBans).toHaveLength(3);
 });

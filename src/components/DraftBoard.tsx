@@ -13,8 +13,10 @@ import {
   ChevronRight,
   NotebookPen,
   Play,
+  Radar,
   Wand2,
   X,
+  Zap,
 } from "lucide-react";
 import {
   sides,
@@ -28,8 +30,10 @@ import {
 import {
   apply,
   attrition,
+  compMatchup,
   compProfile,
   complete,
+  flexAlerts,
   fresh,
   locks,
   other,
@@ -40,7 +44,11 @@ import {
   undo,
   wins,
 } from "../domain/draftEngine";
-import { autoFill, recommendWithLookahead } from "../domain/recommender";
+import {
+  autoFill,
+  huddleBrief,
+  recommendWithLookahead,
+} from "../domain/recommender";
 import { download } from "../domain/exporter";
 import { Avatar } from "./ChampionAvatar";
 import { Button } from "./Layout";
@@ -87,6 +95,7 @@ export function DraftBoard({
   const [query, search] = useState(""),
     [role, filter] = useState("All"),
     [pinchFilter, setPinchFilter] = useState<Role | null>(null),
+    [showHuddle, setShowHuddle] = useState(false),
     [winner, choose] = useState<Side>("blue");
   const key = "strata:v1:" + data.live;
   const [branches, save] = useState<Draft[]>(() => {
@@ -108,7 +117,13 @@ export function DraftBoard({
     enemyPinchRow = pinchFilter
       ? attritionMap[enemySide].find((r) => r.role === pinchFilter)
       : undefined,
-    showcase = showcaseSeries(data);
+    showcase = showcaseSeries(data),
+    matchup = compMatchup(d, data),
+    enemyFlex = flexAlerts(d, data, enemySide),
+    huddle =
+      showHuddle && d.history.length >= 1 && !done
+        ? huddleBrief(d, data)
+        : null;
   const team = (id: string) => data.teams.find((t) => t.id === id)!;
   const icon = (id: string, size = 36) => {
     const c = data.champions.find((c) => c.id === id);
@@ -181,6 +196,7 @@ export function DraftBoard({
               search("");
               filter("All");
               setPinchFilter(null);
+              setShowHuddle(false);
             }}
           >
             <Play />
@@ -197,6 +213,7 @@ export function DraftBoard({
                 rule: d.rule,
               });
               setPinchFilter(null);
+              setShowHuddle(false);
             }
           }}
         >
@@ -255,6 +272,16 @@ export function DraftBoard({
           );
         })}
         <div className="row ml-auto">
+          {d.history.length >= 1 && !done && (
+            <Button
+              variant="outline"
+              className="huddle-btn"
+              onClick={() => setShowHuddle((v) => !v)}
+            >
+              <Zap />
+              Huddle Brief
+            </Button>
+          )}
           <Button
             variant="outline"
             disabled={done || n >= 20}
@@ -305,7 +332,13 @@ export function DraftBoard({
               <option value="blue">Blue wins</option>
               <option value="red">Red wins</option>
             </select>
-            <Button onClick={() => set(complete(d, winner))}>
+            <Button
+              onClick={() => {
+                const next = complete(d, winner);
+                set(next);
+                if (!over(next)) setShowHuddle(true);
+              }}
+            >
               Complete Game & Advance <ChevronRight />
             </Button>
           </>
@@ -333,6 +366,106 @@ export function DraftBoard({
             {r.left.join(", ") || "None"}
           </p>
         ))}
+      {enemyFlex.length > 0 && !done && (
+        <div className="flex-radar">
+          <Radar size={15} />
+          <b>Enemy Flex Radar:</b>
+          {enemyFlex.map((f) => (
+            <span key={f.championId}>
+              {f.championId} ({f.roles.map(roleShort).join("/")})
+            </span>
+          ))}
+        </div>
+      )}
+      {huddle && (
+        <section className="panel huddle-card" aria-label="Between-game huddle">
+          <div className="row huddle-head">
+            <h2>
+              <Zap />
+              Between-Game 5-Min Huddle · G{huddle.gameNumber}
+            </h2>
+            <span className="badge amber">
+              {huddle.lockedCount} Fearless Locks
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!!n}
+              onClick={() =>
+                set({
+                  ...d,
+                  blueTeamId: d.redTeamId,
+                  redTeamId: d.blueTeamId,
+                })
+              }
+            >
+              <ArrowLeftRight />
+              Swap Sides
+            </Button>
+            <Button size="sm" onClick={() => setShowHuddle(false)}>
+              Start G{huddle.gameNumber}
+            </Button>
+          </div>
+          <div className="huddle-grid">
+            <div className="huddle-box">
+              <small>Recommended Side</small>
+              <strong className={huddle.recommendedSide}>
+                {huddle.recommendedSide.toUpperCase()} SIDE · +
+                {huddle.sideEdgePp} pp edge
+              </strong>
+              <span>Based on historical team side win-rate delta.</span>
+            </div>
+            <div className="huddle-box">
+              <small>Enemy Pressure Lanes</small>
+              <div className="huddle-chips">
+                {huddle.pinchedRoles.map((r) => (
+                  <button
+                    key={r.role}
+                    type="button"
+                    onClick={() => setPinchFilter(r.role)}
+                  >
+                    {roleShort(r.role)} · {r.playerName} ({r.remaining.length}{" "}
+                    left)
+                  </button>
+                ))}
+              </div>
+              <span>Click a lane to isolate remaining comfort picks.</span>
+            </div>
+            <div className="huddle-box">
+              <small>Opening Target Actions</small>
+              <div className="huddle-chips">
+                {huddle.topBans.map((b) => (
+                  <span key={b.champion} className="huddle-ban">
+                    {b.champion} <em>{b.score}</em>
+                    {b.callout ? ` · ${b.callout}` : ""}
+                  </span>
+                ))}
+              </div>
+              <span>Top deterministic actions for the current board.</span>
+            </div>
+          </div>
+        </section>
+      )}
+      {matchup && (
+        <section className="panel matchup-bar" aria-label="Win-condition matchup">
+          <div className="row matchup-head">
+            <b className="blue">
+              {matchup.blueArchetype} ({matchup.blueScore}%)
+            </b>
+            <span className="badge">{matchup.window}</span>
+            <b className="red">
+              ({matchup.redScore}%) {matchup.redArchetype}
+            </b>
+          </div>
+          <div className="matchup-track">
+            <span
+              className="matchup-fill"
+              style={{ width: matchup.blueScore + "%" }}
+            />
+          </div>
+          <small className="matchup-verdict">{matchup.verdict}</small>
+        </section>
+      )}
       <div className="workspace">
         <div className="squads">
           {sides.map((s) => {
@@ -377,11 +510,29 @@ export function DraftBoard({
                             ) : (
                               <small>{x.label}</small>
                             )}
-                            {k === "Picks" && (
-                              <span>
-                                {id || (step === x ? "On clock" : "Open slot")}
-                              </span>
-                            )}
+                            {k === "Picks" && (() => {
+                              const pickedChamp = id
+                                ? data.champions.find((c) => c.id === id)
+                                : undefined;
+                              return (
+                                <span className="pick-label">
+                                  <span>
+                                    {id ||
+                                      (step === x ? "On clock" : "Open slot")}
+                                  </span>
+                                  {pickedChamp &&
+                                    pickedChamp.roles.length > 1 && (
+                                      <em className="flex-pill">
+                                        FLEX{" "}
+                                        {pickedChamp.roles
+                                          .slice(0, 2)
+                                          .map(roleShort)
+                                          .join("/")}
+                                      </em>
+                                    )}
+                                </span>
+                              );
+                            })()}
                           </button>
                         );
                       })}

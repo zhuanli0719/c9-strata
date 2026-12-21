@@ -224,6 +224,89 @@ export function compProfile(d: Draft, data: Data, s: Side): CompProfile {
   }
   return { count, ap, ad, mixed, tags, archetype, warnings };
 }
+export function flexAlerts(d: Draft, data: Data, s: Side) {
+  return selected(d, s, "Picks").flatMap((championId) => {
+    const c = data.champions.find((ch) => ch.id === championId);
+    return c && c.roles.length > 1 ? [{ championId, roles: c.roles }] : [];
+  });
+}
+export type CompMatchup = {
+  blueArchetype: string;
+  redArchetype: string;
+  blueScore: number;
+  redScore: number;
+  verdict: string;
+  window: "Early (<20m)" | "Mid-Game (20–30m)" | "Late Scaling (30m+)";
+};
+const archetypeGroup = (a: string): "engage" | "poke" | "scale" | "flex" =>
+  a === "Hard Engage" || a === "Dive / Pick"
+    ? "engage"
+    : a === "Poke / Disengage" || a === "Siege / Poke"
+      ? "poke"
+      : a === "Protect & Scale" ||
+          a === "Teamfight Scaling" ||
+          a === "Late Scaling"
+        ? "scale"
+        : "flex";
+export function compMatchup(d: Draft, data: Data): CompMatchup | null {
+  const blueComp = compProfile(d, data, "blue");
+  const redComp = compProfile(d, data, "red");
+  if (!blueComp.count || !redComp.count) return null;
+  const blueTeam = data.teams.find((t) => t.id === d.blueTeamId);
+  const redTeam = data.teams.find((t) => t.id === d.redTeamId);
+  const bg = archetypeGroup(blueComp.archetype);
+  const rg = archetypeGroup(redComp.archetype);
+  let tri = 0;
+  if (
+    (bg === "engage" && rg === "poke") ||
+    (bg === "poke" && rg === "scale") ||
+    (bg === "scale" && rg === "engage")
+  )
+    tri = 6;
+  else if (
+    (rg === "engage" && bg === "poke") ||
+    (rg === "poke" && bg === "scale") ||
+    (rg === "scale" && bg === "engage")
+  )
+    tri = -6;
+  const integrity = Math.max(
+    -6,
+    Math.min(6, (redComp.warnings.length - blueComp.warnings.length) * 3),
+  );
+  const macro = Math.max(
+    -5,
+    Math.min(
+      5,
+      Math.round(
+        ((blueTeam?.avgGoldDiff15 ?? 0) - (redTeam?.avgGoldDiff15 ?? 0)) / 250,
+      ),
+    ),
+  );
+  const blueScore = Math.max(35, Math.min(65, 50 + tri + integrity + macro));
+  const redScore = 100 - blueScore;
+  const window: CompMatchup["window"] =
+    bg === "scale" || rg === "scale"
+      ? "Late Scaling (30m+)"
+      : bg === "engage" && rg === "engage"
+        ? "Early (<20m)"
+        : "Mid-Game (20–30m)";
+  const verdict =
+    tri > 0
+      ? `Blue's ${blueComp.archetype} counters Red's ${redComp.archetype} — press ${window.toLowerCase()} windows.`
+      : tri < 0
+        ? `Red's ${redComp.archetype} counters Blue's ${blueComp.archetype} — Blue must sidestep bad fights.`
+        : Math.abs(integrity) >= 3
+          ? `${integrity > 0 ? "Blue" : "Red"} holds cleaner comp balance (fewer draft warnings).`
+          : `Even stylistic clash — execution around Baron & vision decides ${window.toLowerCase()}.`;
+  return {
+    blueArchetype: blueComp.archetype,
+    redArchetype: redComp.archetype,
+    blueScore,
+    redScore,
+    verdict,
+    window,
+  };
+}
 export function pinch(d: Draft, players: Player[], s: Side = "red") {
   const blocked = new Set([...locks(d, s), ...d.moves]);
   return roles.flatMap((role) => {
