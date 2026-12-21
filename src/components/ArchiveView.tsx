@@ -93,15 +93,16 @@ export function ArchiveView({
       )}
       {matches.slice(0, limit).map((s) => (
         <details key={s.seriesId} className="panel">
-          <summary>
-            {s.incomplete && <span className="amber">Partial · </span>}
-            {s.date}　{s.format}　
-            <b>
-              {name(s.blueTeamId)}　<strong>{s.score}</strong>　
-              {name(s.redTeamId)}
+          <summary className="arch-summary">
+            {s.incomplete && <span className="badge amber">Partial</span>}
+            <span className="arch-date">{s.date}</span>
+            <span className="badge">{s.format}</span>
+            <b className="arch-match">
+              <span>{name(s.blueTeamId)}</span>
+              <strong>{s.score}</strong>
+              <span>{name(s.redTeamId)}</span>
             </b>
-            　
-            <small>
+            <small className="arch-meta">
               {s.tournament} · {s.patch}
             </small>
           </summary>

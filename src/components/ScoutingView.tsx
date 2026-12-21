@@ -217,16 +217,18 @@ export function ScoutingView({
                   <td>{r.pool.length}</td>
                   <td>{r.comfort}</td>
                   <td className={r.level}>{r.level}</td>
-                  <td>
-                    {r.pool.slice(0, 4).map((c) => (
-                      <span className="stat" key={c.championId}>
-                        <Avatar
-                          c={data.champions.find((x) => x.id === c.championId)!}
-                          size={25}
-                        />
-                        {c.championId} {pct(c.wins, c.games)}%
-                      </span>
-                    ))}
+                  <td className="pool-cell">
+                    <div className="pool-chips">
+                      {r.pool.slice(0, 4).map((c) => (
+                        <span className="stat" key={c.championId}>
+                          <Avatar
+                            c={data.champions.find((x) => x.id === c.championId)!}
+                            size={25}
+                          />
+                          {c.championId} {pct(c.wins, c.games)}%
+                        </span>
+                      ))}
+                    </div>
                   </td>
                 </tr>
               ))}

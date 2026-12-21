@@ -24,7 +24,7 @@ export function Avatar({ c, size = 36 }: { c: Champion; size?: number }) {
           textAnchor="middle"
           fontSize="16"
         >
-          {c.name.slice(0, 2).toUpperCase()}
+          {c.name.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase()}
         </text>
       </svg>
       <img

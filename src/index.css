@@ -661,8 +661,41 @@ th:first-child {
 }
 .stat {
   display: inline-flex;
-  width: 155px;
+  width: auto;
+  min-width: 112px;
   gap: 5px;
+}
+.pool-cell {
+  white-space: normal;
+}
+.pool-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  justify-content: flex-end;
+}
+.arch-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  list-style: none;
+}
+.arch-summary::-webkit-details-marker {
+  display: none;
+}
+.arch-date {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.arch-match {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.arch-meta {
+  margin-left: auto;
 }
 summary {
   cursor: pointer;
