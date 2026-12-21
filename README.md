@@ -2,7 +2,7 @@
 
 Cloud9 × JetBrains · Sky's The Limit 2026 · Category 2. A static React 19 / TypeScript coaching workspace. Scout a matchup, replay a historical series from any game, then compare alternative drafts and print a match sheet.
 
-Live demo: [insert Vercel URL]. Screenshots to attach: G2 lock strip, scouting comparison, archive replay and WebStorm test output.
+Live demo: https://c9-strata.vercel.app · Repository: https://github.com/zhuanli0719/c9-strata. Screenshots to attach: G2 lock strip, scouting comparison, archive replay and WebStorm test output.
 
 ## Quick Start
 
