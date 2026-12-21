@@ -22,11 +22,13 @@ Cloud9 × JetBrains · Sky's The Limit 2026 · Category 2. A static React 19 / T
 
 ## JetBrains Tools & Verification Proof
 
-Built and verified in **WebStorm 2026.3.2** with **JetBrains Air** (running Codex `GPT-6.3-Astra`) and four shared npm run configurations under `.idea/runConfigurations/` (`Dev Server`, `Run Tests`, `Build GRID Aggregates`, and `Production Build`).
+Built, reviewed, and verified in **WebStorm 2026.3.2** with **JetBrains Air** (running Codex `GPT-6.3-Astra`) and four shared npm run configurations under `.idea/runConfigurations/` (`Dev Server`, `Run Tests`, `Build GRID Aggregates`, and `Production Build`). Keyboard shortcuts (`/`, `1–5`, `Z`, `Esc`), clickable Huddle target actions, and frosted toast feedback make live draft simulation effortless.
 
-![WebStorm 2026.3.2 + JetBrains Air + Vitest Test Suite](docs/screenshots/05-webstorm-air-tests.jpg)
+| WebStorm 2026.3.2 · Run Tests (34/34 Passed) | WebStorm Git Log & Project History |
+| --- | --- |
+| ![WebStorm 2026.3.2 + Run Tests (34/34 Passed)](docs/screenshots/05-webstorm-air-tests.png) | ![WebStorm Git History](docs/screenshots/06-webstorm-air-workspace.png) |
 
-See [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md) for the full AI-assisted engineering story and real data bugs caught.
+See [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md) for the full AI-assisted engineering story and all 3 rounds of real bugs caught.
 
 ## Quick Start
 

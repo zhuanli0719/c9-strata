@@ -15,6 +15,15 @@ Instead of mislabeling it as champion `DMG%` and misleading coaches, we:
 2. Ranked **`CARRY`** strictly by **`GOLD%` + `KP%`** across carry lanes (`Top` / `Mid` / `Bot`).
 3. Added regression assertions verifying `depth(c9, data)` flags **exactly one** Primary Carry.
 
+### Catch #3 — Live WebStorm + JetBrains Air Code Review (4 Edge-Case Bugs Fixed)
+Running an adversarial review directly inside **JetBrains Air** (`Codex · GPT-6.3-Astra` inside WebStorm 2026.3.2) uncovered 4 subtle side-swap & draft-state bugs even after 30 green tests:
+1. **High — Red-side `huddleBrief.topBans` (`recommender.ts`):** When Cloud9 was on Red side (as in G5 vs. FlyQuest), opening bans evaluated Blue's turn instead of Red's—potentially recommending banning our own champions or ignoring Red's Soft Fearless locks. Fixed with an explicit `actingSide` scoring helper.
+2. **Medium — `huddleBrief.pinchedRoles` (`recommender.ts`):** Missing-data roles (`totalComfort === 0`) or deep lanes could appear as pressured. Filtered to real data with `<= 4` remaining comfort picks and honest `"All enemy lanes deep"` UI state.
+3. **Medium — `flexAlerts` (`draftEngine.ts`):** Static role count kept flagging multi-role picks even after single-role teammates claimed their alternate lanes. Replaced with iterative fixed-point elimination.
+4. **Low — `compMatchup` (`draftEngine.ts`):** `Math.round(±125 / 250)` produced `1` vs `-0`, breaking Blue/Red mirror symmetry by 1 point. Replaced with symmetric half-away-from-zero rounding.
+
+All 4 fixes—plus keyboard shortcuts (`/`, `1–5`, `Z`, `Esc`), non-colliding attrition filters, clickable Huddle action pills, and frosted toast notifications—were implemented via local `codex exec` and locked down with 4 new regression tests (**34/34 passing**).
+
 ## Engineering Workflow & Verification
 
 1. **WebStorm project setup.** Configured WebStorm 2026.3.2 (`.idea/` committed, private workspace files excluded) with four shared npm run configurations (`Dev Server`, `Run Tests`, `Build GRID Aggregates`, and `Production Build`) under `.idea/runConfigurations/`.
@@ -25,7 +34,9 @@ Instead of mislabeling it as champion `DMG%` and misleading coaches, we:
 
 ## Visual Proof
 
-![WebStorm 2026.3.2 + JetBrains Air (Codex) + Passing Vitest Runner](docs/screenshots/05-webstorm-air-tests.jpg)
+| WebStorm 2026.3.2 · Run Tests (34/34 Passed) | WebStorm Git Log & Project History |
+| --- | --- |
+| ![WebStorm 2026.3.2 + Run Tests (34/34 Passed)](docs/screenshots/05-webstorm-air-tests.png) | ![WebStorm Git History](docs/screenshots/06-webstorm-air-workspace.png) |
 
 ![Interactive Summoner's Rift Tactical Map & Macro Scouting](docs/screenshots/02-macro-scouting.png)
 
@@ -41,6 +52,6 @@ Instead of mislabeling it as champion `DMG%` and misleading coaches, we:
 - **Repository:** https://github.com/zhuanli0719/c9-strata (`main`, `BAD_TRACKED_COUNT=0`)
 - **Full local GRID ETL:** Node 24.22.1 · 745 series · 1,738 games · 45 teams · 156 champions · `363 MiB` peak RSS
 - **Committed offline snapshot:** 16 organizations · 182 series · 540 games (`teams.json` 109.5 KB)
-- **Automated tests:** Vitest **4/4 files, 30/30 tests passing** (`draftEngine`, `scouting`, `recommender`, `etlParser`)
+- **Automated tests:** Vitest **4/4 files, 34/34 tests passing** (`draftEngine`, `scouting`, `recommender`, `etlParser`)
 - **Production build:** `tsc --noEmit && vite build` — 0 errors, 0 chunk warnings
 - **IDE & toolchain:** WebStorm 2026.3.2 + **JetBrains Air** (Codex `GPT-6.3-Astra`) with `.idea/runConfigurations/*.xml`, plus Playwright + Microsoft Edge for end-to-end smoke checks and 1440p visual verification

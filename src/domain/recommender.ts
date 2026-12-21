@@ -14,10 +14,13 @@ const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 export function recommend(d: Draft, data: Data) {
   const step = sequence[d.moves.length];
   if (!step || over(d)) return [];
-  const target = step.kind === "Bans" ? other(step.side) : step.side;
+  return rank(d, data, step.side, step.kind);
+}
+function rank(d: Draft, data: Data, actingSide: Side, kind: "Bans" | "Picks") {
+  const target = kind === "Bans" ? other(actingSide) : actingSide;
   const team = data.teams.find((t) => t.id === d[`${target}TeamId`])!;
-  const blocked = locks(d, step.side),
-    enemyPools = pinch(d, data.players, other(step.side));
+  const blocked = locks(d, actingSide),
+    enemyPools = pinch(d, data.players, other(actingSide));
   const friends = selected(d, target, "Picks"),
     foes = selected(d, other(target), "Picks");
   const allies = data.champions.filter((c) => friends.includes(c.id));
@@ -70,8 +73,8 @@ export function recommend(d: Draft, data: Data) {
       );
       const factors = [pressure, balance, synergy, fit];
       const score = clamp(
-        pressure * (step.kind === "Bans" ? 0.45 : 0.25) +
-          balance * (step.kind === "Bans" ? 0.1 : 0.3) +
+        pressure * (kind === "Bans" ? 0.45 : 0.25) +
+          balance * (kind === "Bans" ? 0.1 : 0.3) +
           synergy * 0.2 +
           fit * 0.25,
       );
@@ -98,13 +101,7 @@ export function recommendWithLookahead(
 ): RecommendationWithLookahead[] {
   const step = sequence[d.moves.length];
   if (!step || over(d)) return [];
-  const enemySide = other(step.side);
-  const enemyBefore = attrition(d, data)[enemySide];
-  const enemyPlayers = data.players.filter(
-    (p) => p.teamId === d[`${enemySide}TeamId`],
-  );
-  const activeTeam = data.teams.find((t) => t.id === d[`${step.side}TeamId`])!;
-  return recommend(d, data).map((item) => {
+  return withCallouts(d, data, step.side, recommend(d, data)).map((item) => {
     const next = apply(d, item.c.id);
     const nextStep = sequence[next.moves.length];
     const topReply =
@@ -118,14 +115,26 @@ export function recommendWithLookahead(
             score: topReply.score,
           }
         : null;
-    const enemyAfter = attrition(next, data)[enemySide];
+    return { ...item, reply };
+  });
+}
+function withCallouts(
+  d: Draft,
+  data: Data,
+  actingSide: Side,
+  items: ReturnType<typeof recommend>,
+) {
+  const enemySide = other(actingSide);
+  const enemyBefore = attrition(d, data)[enemySide];
+  const enemyPlayers = data.players.filter(
+    (p) => p.teamId === d[`${enemySide}TeamId`],
+  );
+  const activeTeam = data.teams.find((t) => t.id === d[`${actingSide}TeamId`])!;
+  return items.map((item) => {
     let callout: string | null = null;
-    const pinchedRole = enemyAfter.find((after, i) => {
-      const before = enemyBefore[i];
-      return (
-        before.remaining.includes(item.c.id) && after.remaining.length <= 2
-      );
-    });
+    const pinchedRole = enemyBefore.find(
+      (row) => row.remaining.includes(item.c.id) && row.remaining.length <= 3,
+    );
     if (pinchedRole) {
       callout = "PINCHES " + pinchedRole.role.toUpperCase();
     } else if (item.c.roles.length > 1) {
@@ -164,7 +173,7 @@ export function recommendWithLookahead(
         callout = "R5 COUNTER";
       }
     }
-    return { ...item, reply, callout };
+    return { ...item, callout };
   });
 }
 export function autoFill(d: Draft, data: Data): Draft {
@@ -188,12 +197,15 @@ export type HuddleBrief = {
   lockedCount: number;
 };
 export function huddleBrief(d: Draft, data: Data): HuddleBrief {
-  const enemySide: Side = d.blueTeamId === d.ourTeamId ? "red" : "blue";
+  const ourSide = d.blueTeamId === d.ourTeamId ? "blue" : "red";
+  const enemySide = other(ourSide);
   const ourTeam = data.teams.find((t) => t.id === d.ourTeamId)!;
   const delta = metrics(ourTeam, data).delta;
   const recommendedSide: Side = delta >= 0 ? "blue" : "red";
   const pinchedRoles = attrition(d, data)
-    [enemySide].slice()
+    [enemySide].filter(
+      (row) => row.totalComfort > 0 && row.remaining.length <= 4,
+    )
     .sort((a, b) => a.remaining.length - b.remaining.length)
     .slice(0, 2)
     .map(({ role, playerName, remaining }) => ({
@@ -201,15 +213,19 @@ export function huddleBrief(d: Draft, data: Data): HuddleBrief {
       playerName,
       remaining,
     }));
-  const topBans = recommendWithLookahead(d, data)
-    .slice(0, 3)
-    .map(({ c, score, callout }) => ({ champion: c.id, score, callout }));
+  const bans =
+    !sequence[d.moves.length] || over(d)
+      ? []
+      : rank(d, data, ourSide, "Bans").slice(0, 3);
+  const topBans = withCallouts(d, data, ourSide, bans).map(
+    ({ c, score, callout }) => ({ champion: c.id, score, callout }),
+  );
   return {
     gameNumber: d.history.length + 1,
     recommendedSide,
     sideEdgePp: Math.abs(delta),
     pinchedRoles,
     topBans,
-    lockedCount: locks(d, d.blueTeamId === d.ourTeamId ? "blue" : "red").size,
+    lockedCount: locks(d, ourSide).size,
   };
 }

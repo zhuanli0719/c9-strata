@@ -225,10 +225,21 @@ export function compProfile(d: Draft, data: Data, s: Side): CompProfile {
   return { count, ap, ad, mixed, tags, archetype, warnings };
 }
 export function flexAlerts(d: Draft, data: Data, s: Side) {
-  return selected(d, s, "Picks").flatMap((championId) => {
-    const c = data.champions.find((ch) => ch.id === championId);
-    return c && c.roles.length > 1 ? [{ championId, roles: c.roles }] : [];
-  });
+  const claimed = new Set<Role>();
+  let candidates = selected(d, s, "Picks").map((championId) => ({
+    championId,
+    roles: data.champions.find((c) => c.id === championId)?.roles ?? [],
+  }));
+  while (candidates.some((c) => c.roles.length === 1)) {
+    for (const c of candidates) {
+      if (c.roles.length === 1) claimed.add(c.roles[0]);
+    }
+    candidates = candidates.map((c) => ({
+      ...c,
+      roles: c.roles.filter((role) => !claimed.has(role)),
+    }));
+  }
+  return candidates.filter((c) => c.roles.length > 1);
 }
 export type CompMatchup = {
   blueArchetype: string;
@@ -273,11 +284,12 @@ export function compMatchup(d: Draft, data: Data): CompMatchup | null {
     -6,
     Math.min(6, (redComp.warnings.length - blueComp.warnings.length) * 3),
   );
+  const symRound = (x: number) => Math.sign(x) * Math.round(Math.abs(x));
   const macro = Math.max(
     -5,
     Math.min(
       5,
-      Math.round(
+      symRound(
         ((blueTeam?.avgGoldDiff15 ?? 0) - (redTeam?.avgGoldDiff15 ?? 0)) / 250,
       ),
     ),

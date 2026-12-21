@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Undo2,
@@ -92,6 +92,13 @@ export function DraftBoard({
   d: Draft;
   set: (v: Draft) => void;
 }) {
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [toast, notify] = useState<{ message: string } | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => notify(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
   const [query, search] = useState(""),
     [role, filter] = useState("All"),
     [pinchFilter, setPinchFilter] = useState<Role | null>(null),
@@ -141,12 +148,54 @@ export function DraftBoard({
     set(apply(d, id));
     search("");
   };
-  function store(list: Draft[]) {
+  const recommendations = recommendWithLookahead(d, data);
+  function isolate(lane: Role | null) {
+    filter("All");
+    search("");
+    setPinchFilter(lane);
+  }
+  function swapSides() {
+    set({ ...d, blueTeamId: d.redTeamId, redTeamId: d.blueTeamId });
+    notify({ message: "Sides swapped" });
+  }
+  useEffect(() => {
+    function keydown(e: KeyboardEvent) {
+      if (e.isComposing || e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        isolate(null);
+        setShowHuddle(false);
+        searchRef.current?.blur();
+        return;
+      }
+      if (
+        e.target instanceof Element &&
+        e.target.closest("input,textarea,select,[contenteditable]")
+      )
+        return;
+      if (e.altKey || e.shiftKey || e.repeat) return;
+      if (e.key.toLowerCase() === "z" && n > 0) {
+        e.preventDefault();
+        set(undo(d));
+      } else if (!e.ctrlKey && !e.metaKey) {
+        if (e.key === "/") {
+          e.preventDefault();
+          searchRef.current?.focus();
+        } else if (step && !done && /^[1-5]$/.test(e.key)) {
+          const item = recommendations[Number(e.key) - 1];
+          if (item) act(item.c.id);
+        }
+      }
+    }
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  });
+  function store(list: Draft[], message?: string) {
     try {
       localStorage.setItem(key, JSON.stringify(list));
       save(list);
       select([]);
       report("");
+      if (message) notify({ message });
     } catch {
       report("Storage full or blocked. Export JSON to keep the draft.");
     }
@@ -154,6 +203,9 @@ export function DraftBoard({
   const editable = !n && !d.history.length;
   return (
     <>
+      <div aria-live="polite" role="status">
+        {toast && <div className="toast">{toast.message}</div>}
+      </div>
       <div className="row toolbar">
         <h1>
           Fearless Draft <span>War Room</span>
@@ -177,13 +229,7 @@ export function DraftBoard({
             <option key={r}>{r}</option>
           ))}
         </select>
-        <Button
-          variant="outline"
-          disabled={!!n || done}
-          onClick={() =>
-            set({ ...d, blueTeamId: d.redTeamId, redTeamId: d.blueTeamId })
-          }
-        >
+        <Button variant="outline" disabled={!!n || done} onClick={swapSides}>
           <ArrowLeftRight />
           Swap Sides
         </Button>
@@ -193,9 +239,8 @@ export function DraftBoard({
             className="showcase-btn"
             onClick={() => {
               set(showcase);
-              search("");
-              filter("All");
-              setPinchFilter(null);
+              notify({ message: "C9 vs FLY G5 (2–2) loaded" });
+              isolate(null);
               setShowHuddle(false);
             }}
           >
@@ -285,7 +330,12 @@ export function DraftBoard({
           <Button
             variant="outline"
             disabled={done || n >= 20}
-            onClick={() => set(autoFill(d, data))}
+            onClick={() => {
+              const filled = autoFill(d, data);
+              set(filled);
+              if (filled.moves.length === 20)
+                notify({ message: "Auto-Fill completed (20/20)" });
+            }}
           >
             <Wand2 />
             Auto-Fill
@@ -391,13 +441,7 @@ export function DraftBoard({
               variant="outline"
               size="sm"
               disabled={!!n}
-              onClick={() =>
-                set({
-                  ...d,
-                  blueTeamId: d.redTeamId,
-                  redTeamId: d.blueTeamId,
-                })
-              }
+              onClick={swapSides}
             >
               <ArrowLeftRight />
               Swap Sides
@@ -422,24 +466,53 @@ export function DraftBoard({
                   <button
                     key={r.role}
                     type="button"
-                    onClick={() => setPinchFilter(r.role)}
+                    onClick={() => isolate(r.role)}
                   >
                     {roleShort(r.role)} · {r.playerName} ({r.remaining.length}{" "}
                     left)
                   </button>
                 ))}
               </div>
-              <span>Click a lane to isolate remaining comfort picks.</span>
+              <span>
+                {huddle.pinchedRoles.length
+                  ? "Click a lane to isolate remaining comfort picks."
+                  : "All enemy lanes deep (5+ comfort left)"}
+              </span>
             </div>
             <div className="huddle-box">
               <small>Opening Target Actions</small>
               <div className="huddle-chips">
-                {huddle.topBans.map((b) => (
-                  <span key={b.champion} className="huddle-ban">
-                    {b.champion} <em>{b.score}</em>
-                    {b.callout ? ` · ${b.callout}` : ""}
-                  </span>
-                ))}
+                {huddle.topBans.map((b) => {
+                  const unavailable =
+                    !step ||
+                    done ||
+                    blocked.has(b.champion) ||
+                    d.moves.includes(b.champion);
+                  return (
+                    <span
+                      key={b.champion}
+                      onClick={
+                        unavailable
+                          ? () =>
+                              notify({ message: b.champion + " unavailable" })
+                          : undefined
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="huddle-ban"
+                        disabled={unavailable}
+                        onClick={() => {
+                          act(b.champion);
+                          notify({ message: "Applied " + b.champion });
+                        }}
+                      >
+                        {b.champion} <em>{b.score}</em>
+                        {b.callout ? ` · ${b.callout}` : ""}
+                      </button>
+                    </span>
+                  );
+                })}
               </div>
               <span>Top deterministic actions for the current board.</span>
             </div>
@@ -641,7 +714,7 @@ export function DraftBoard({
                     }
                     aria-pressed={isSelected}
                     title={`Filter enemy ${r} comfort picks (${targetRow.playerName}: ${targetRow.remaining.length} left)`}
-                    onClick={() => setPinchFilter(isSelected ? null : r)}
+                    onClick={() => isolate(isSelected ? null : r)}
                   >
                     <div className="attr-role">
                       <b>{roleShort(r)}</b>
@@ -671,6 +744,7 @@ export function DraftBoard({
           <label className="row field">
             <Search />
             <input
+              ref={searchRef}
               placeholder="Search champions…"
               value={query}
               onChange={(e) => search(e.target.value)}
@@ -731,49 +805,56 @@ export function DraftBoard({
               No matching champions · Clear filters
             </button>
           )}
+          <div className="shortcut-hint">
+            Shortcuts: <kbd className="kbd">/</kbd> Search ·{" "}
+            <kbd className="kbd">1–5</kbd> Quick Apply ·{" "}
+            <kbd className="kbd">Z</kbd> Undo · <kbd className="kbd">Esc</kbd>{" "}
+            Clear
+          </div>
         </section>
         <section className="panel rec">
           <h2>
             <Sparkles />
             AI recommendations <small>2-PLY TOP 5</small>
           </h2>
-          {recommendWithLookahead(d, data).map(
-            ({ c, factors, score, callout, reply }) => (
-              <article key={c.id}>
-                <div className="row rec-head">
-                  {icon(c.id, 32)}
-                  <div className="rec-title">
-                    <b>{c.name}</b>
-                    {callout && <span className="callout">{callout}</span>}
-                  </div>
-                  <strong>{score}</strong>
-                  <Button size="sm" onClick={() => act(c.id)}>
-                    Apply
-                  </Button>
+          {recommendations.map(({ c, factors, score, callout, reply }, idx) => (
+            <article key={c.id}>
+              <div className="row rec-head">
+                {icon(c.id, 32)}
+                <div className="rec-title">
+                  <b>{c.name}</b>
+                  {callout && <span className="callout">{callout}</span>}
                 </div>
-                <div className="factors">
-                  {factors.map((v, i) => (
-                    <div key={i} title={labels[i] + ": " + v}>
-                      {labels[i]} <span>{v}</span>
-                      <div>
-                        <i style={{ width: v + "%" }} />
-                      </div>
+                <strong>{score}</strong>
+                <Button size="sm" onClick={() => act(c.id)}>
+                  Apply{" "}
+                  <kbd aria-hidden="true" className="kbd">
+                    {idx + 1}
+                  </kbd>
+                </Button>
+              </div>
+              <div className="factors">
+                {factors.map((v, i) => (
+                  <div key={i} title={labels[i] + ": " + v}>
+                    {labels[i]} <span>{v}</span>
+                    <div>
+                      <i style={{ width: v + "%" }} />
                     </div>
-                  ))}
-                </div>
-                {reply && (
-                  <div className="lookahead">
-                    Next reply →{" "}
-                    <span className={reply.side}>
-                      {reply.side.toUpperCase()}{" "}
-                      {reply.kind === "Bans" ? "BAN" : "PICK"} {reply.champion}
-                    </span>{" "}
-                    <small>({reply.score})</small>
                   </div>
-                )}
-              </article>
-            ),
-          )}
+                ))}
+              </div>
+              {reply && (
+                <div className="lookahead">
+                  Next reply →{" "}
+                  <span className={reply.side}>
+                    {reply.side.toUpperCase()}{" "}
+                    {reply.kind === "Bans" ? "BAN" : "PICK"} {reply.champion}
+                  </span>{" "}
+                  <small>({reply.score})</small>
+                </div>
+              )}
+            </article>
+          ))}
           {!step && (
             <p>
               {done
@@ -789,14 +870,30 @@ export function DraftBoard({
             <NotebookPen />
             Coach notes
           </h2>
-          <Button onClick={() => store([structuredClone(d), ...branches])}>
+          <Button
+            onClick={() =>
+              store([structuredClone(d), ...branches], "Branch saved")
+            }
+          >
             <GitBranch />
             Save Branch
           </Button>
-          <Button variant="outline" onClick={() => download(d, data)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              download(d, data);
+              notify({ message: "Exported Markdown" });
+            }}
+          >
             Markdown
           </Button>
-          <Button variant="outline" onClick={() => download(d, data, true)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              download(d, data, true);
+              notify({ message: "Exported JSON" });
+            }}
+          >
             JSON
           </Button>
           <Button variant="outline" onClick={() => window.print()}>
@@ -828,7 +925,13 @@ export function DraftBoard({
             #{branches.length - i} · {team(v.blueTeamId).shortName} vs{" "}
             {team(v.redTeamId).shortName} · G{v.history.length + 1} ·{" "}
             {v.moves.length}/20 · {v.rule}
-            <Button variant="outline" onClick={() => set(v)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                set(v);
+                notify({ message: "Branch restored" });
+              }}
+            >
               Restore
             </Button>
             <Button

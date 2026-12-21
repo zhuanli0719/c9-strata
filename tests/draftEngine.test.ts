@@ -156,3 +156,26 @@ it("detects flex alerts and scores stylistic comp matchups", () => {
   expect(m!.blueScore).toBeGreaterThanOrEqual(35);
   expect(m!.blueScore).toBeLessThanOrEqual(65);
 });
+it("propagates single-role claims through flex picks", () => {
+  const picks = [full.moves[6], full.moves[9], full.moves[10]];
+  const pools: (typeof data.champions)[number]["roles"][] = [
+    ["Top", "Jungle", "Mid", "Bot"], ["Top", "Jungle"], ["Top"],
+  ];
+  const champions = data.champions.map((c) => ({
+    ...c, roles: pools[picks.indexOf(c.id)] ?? c.roles,
+  }));
+  expect(flexAlerts(undo(full, 11), { ...data, champions }, "blue")).toEqual([
+    { championId: picks[0], roles: ["Mid", "Bot"] },
+  ]);
+});
+it("mirrors macro scores at ±125 gold", () => {
+  const teams = data.teams.map((t) => ({
+    ...t, avgGoldDiff15: t.id === full.blueTeamId ? 125 : 0,
+  }));
+  const d = undo(full, 8);
+  const reversed = { ...d, blueTeamId: d.redTeamId, redTeamId: d.blueTeamId,
+    moves: [...d.moves.slice(0, 6), d.moves[7], d.moves[6]] };
+  const blueVsRed = compMatchup(d, { ...data, teams })!;
+  const redVsBlue = compMatchup(reversed, { ...data, teams })!;
+  expect(blueVsRed.blueScore).toBe(redVsBlue.redScore);
+});

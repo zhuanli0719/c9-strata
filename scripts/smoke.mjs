@@ -37,7 +37,16 @@ try {
     await page.setViewportSize({ width, height: width === 1280 ? 720 : 900 });
     await check();
   }
+  const search = page.getByPlaceholder("Search champions…");
+  await page.keyboard.press("/");
+  assert.ok(await search.evaluate((el) => el === document.activeElement));
+  await page.keyboard.type("Ahri");
+  assert.equal(await search.inputValue(), "Ahri");
+  await page.keyboard.press("Escape");
+  assert.equal(await search.inputValue(), "");
+  assert.ok(await search.evaluate((el) => el !== document.activeElement));
   await click("C9 vs FLY G5 (2–2)");
+  assert.match(await page.locator(".toast").innerText(), /C9 vs FLY G5/);
   assert.equal(await page.locator(".pool em").count(), 40);
   await click("Huddle Brief");
   await page.locator(".huddle-card").waitFor();
