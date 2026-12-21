@@ -92,6 +92,7 @@ export type LookaheadReply = {
 export type RecommendationWithLookahead = ReturnType<
   typeof recommend
 >[number] & {
+  reason: string;
   reply: LookaheadReply | null;
   callout: string | null;
 };
@@ -101,28 +102,31 @@ export function recommendWithLookahead(
 ): RecommendationWithLookahead[] {
   const step = sequence[d.moves.length];
   if (!step || over(d)) return [];
-  return withCallouts(d, data, step.side, recommend(d, data)).map((item) => {
-    const next = apply(d, item.c.id);
-    const nextStep = sequence[next.moves.length];
-    const topReply =
-      nextStep && !over(next) ? recommend(next, data)[0] : undefined;
-    const reply: LookaheadReply | null =
-      topReply && nextStep
-        ? {
-            champion: topReply.c.id,
-            side: nextStep.side,
-            kind: nextStep.kind,
-            score: topReply.score,
-          }
-        : null;
-    return { ...item, reply };
-  });
+  return withCallouts(d, data, step.side, recommend(d, data), step.kind).map(
+    (item) => {
+      const next = apply(d, item.c.id);
+      const nextStep = sequence[next.moves.length];
+      const topReply =
+        nextStep && !over(next) ? recommend(next, data)[0] : undefined;
+      const reply: LookaheadReply | null =
+        topReply && nextStep
+          ? {
+              champion: topReply.c.id,
+              side: nextStep.side,
+              kind: nextStep.kind,
+              score: topReply.score,
+            }
+          : null;
+      return { ...item, reply };
+    },
+  );
 }
 function withCallouts(
   d: Draft,
   data: Data,
   actingSide: Side,
   items: ReturnType<typeof recommend>,
+  kind: "Bans" | "Picks" = "Bans",
 ) {
   const enemySide = other(actingSide);
   const enemyBefore = attrition(d, data)[enemySide];
@@ -130,12 +134,44 @@ function withCallouts(
     (p) => p.teamId === d[`${enemySide}TeamId`],
   );
   const activeTeam = data.teams.find((t) => t.id === d[`${actingSide}TeamId`])!;
+  const target = kind === "Bans" ? enemySide : actingSide;
+  const friends = selected(d, target, "Picks");
+  const foes = selected(d, other(target), "Picks");
+  const allies = data.champions.filter((c) => friends.includes(c.id));
+  const total =
+    data.manifest?.gamesCount ||
+    data.series_index.reduce((sum, s) => sum + s.games.length, 0);
   return items.map((item) => {
+    const { c } = item;
+    const evidence: string[] = [];
+    function strongest(
+      ids: string[],
+      rates: Record<string, number>,
+      label: string,
+    ) {
+      const best = ids
+        .filter((id) => rates[id] >= 55)
+        .sort((a, b) => rates[b] - rates[a])[0];
+      if (best) evidence.push(`${label} ${best} (${rates[best]}% WR)`);
+    }
+    strongest(friends, c.synergies, "Synergizes w/");
+    strongest(foes, c.counters, "Counters");
+    const threat = enemyPlayers
+      .flatMap((p) =>
+        p.championPool
+          .filter((entry) => entry.championId === c.id && entry.games >= 2)
+          .map((entry) => ({ name: p.name, wr: pct(entry.wins, entry.games) })),
+      )
+      .filter((entry) => entry.wr >= 60)
+      .sort((a, b) => b.wr - a.wr)[0];
     let callout: string | null = null;
     const pinchedRole = enemyBefore.find(
       (row) => row.remaining.includes(item.c.id) && row.remaining.length <= 3,
     );
     if (pinchedRole) {
+      evidence.push(
+        `Squeezes ${pinchedRole.playerName}'s ${pinchedRole.role} pool (${pinchedRole.remaining.length - 1} left)`,
+      );
       callout = "PINCHES " + pinchedRole.role.toUpperCase();
     } else if (item.c.roles.length > 1) {
       callout =
@@ -145,16 +181,8 @@ function withCallouts(
           .map((r) => (r === "Support" ? "Sup" : r === "Jungle" ? "Jg" : r))
           .join("/");
     } else {
-      const threat = enemyPlayers
-        .flatMap((p) => p.championPool)
-        .find(
-          (entry) =>
-            entry.championId === item.c.id &&
-            entry.games >= 2 &&
-            pct(entry.wins, entry.games) >= 60,
-        );
       if (threat) {
-        callout = "DENIES " + pct(threat.wins, threat.games) + "% WR";
+        callout = "DENIES " + threat.wr + "% WR";
       } else if (
         d.moves.length === 6 &&
         (activeTeam.draftPriority?.firstPicks.some(
@@ -173,7 +201,22 @@ function withCallouts(
         callout = "R5 COUNTER";
       }
     }
-    return { ...item, callout };
+    if (!pinchedRole && threat)
+      evidence.push(`Denies ${threat.name}'s ${threat.wr}% WR pick`);
+    if (allies.length && !allies.some((a) => a.damageType === c.damageType))
+      evidence.push("Adds missing " + c.damageType);
+    const tag = ["ENGAGE", "FRONTLINE", "SCALING"].find(
+      (t) => c.tags.includes(t) && !allies.some((a) => a.tags.includes(t)),
+    );
+    if (tag && allies.length)
+      evidence.push("Covers " + tag[0] + tag.slice(1).toLowerCase());
+    const presence = total
+      ? pct(c.games + c.bans, total) + "%"
+      : c.games + c.bans + " P/B";
+    const reason =
+      evidence.slice(0, 2).join(" · ") ||
+      `High GRID presence (${presence}) & ${target} side fit`;
+    return { ...item, callout, reason };
   });
 }
 export function autoFill(d: Draft, data: Data): Draft {

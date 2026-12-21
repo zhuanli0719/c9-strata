@@ -1,6 +1,7 @@
 import { it, expect } from "vitest";
 import { data } from "./fixture";
 import {
+  headToHead,
   brief,
   metrics,
   rate,
@@ -8,7 +9,52 @@ import {
   formatGold,
   zoneLabel,
 } from "../src/domain/scouting";
+import { apply, locks, showcaseSeries } from "../src/domain/draftEngine";
+import { decodeDraft, encodeDraft } from "../src/domain/exporter";
 const t = data.teams.find((t) => t.id === "47351")!;
+it("counts complete Cloud9 Kia vs FlyQuest series from either perspective", () => {
+  const fly = data.teams.find((team) => team.name === "FlyQuest")!;
+  const h = headToHead(t, fly, data);
+  const reverse = headToHead(fly, t, data);
+  expect(h.seriesCount).toBe(9);
+  expect(h.ourSeriesWins + h.enemySeriesWins).toBe(9);
+  expect(h.ourSeriesWins).toBe(reverse.enemySeriesWins);
+  expect(h.ourGameWins).toBe(reverse.enemyGameWins);
+  expect(h.enemyGameWins).toBe(reverse.ourGameWins);
+  expect(h.recent).toHaveLength(3);
+  expect(h.avgGd15).toBe(reverse.avgGd15 == null ? null : -reverse.avgGd15);
+});
+it("restores a shared G5 and rejects corrupt drafts", () => {
+  const demo = showcaseSeries(data)!;
+  const id = data.champions.find((c) => !locks(demo, "blue").has(c.id))!.id;
+  const d = apply({ ...demo, note: "换边 · G5 🏆" }, id);
+  const hash = "#" + encodeDraft(d);
+  expect(hash).toMatch(/^#draft=[\w-]+$/);
+  const restored = decodeDraft(hash, data)!;
+  expect(locks(restored, "blue")).toEqual(locks(d, "blue"));
+  expect(locks(restored, "blue").size).toBe(40);
+  expect(restored.ourTeamId).toBe(d.ourTeamId);
+  expect(restored.moves).toEqual([id]);
+  expect(restored.note).toBe(d.note);
+  for (const invalid of [
+    "",
+    "#draft=",
+    "#draft=!!",
+    hash.slice(0, -3),
+    encodeDraft({ ...d, blueTeamId: "unknown" }),
+    encodeDraft({ ...d, moves: ["unknown"] }),
+    encodeDraft({
+      ...d,
+      history: [
+        {
+          ...d.history[0],
+          redBans: ["unknown", ...d.history[0].redBans.slice(1)],
+        },
+      ],
+    }),
+  ])
+    expect(decodeDraft(invalid, data)).toBeNull();
+});
 it("computes side rates, delta and breadth", () => {
   const sample = { ...t, blueGames: 10, blueWins: 7, redGames: 4, redWins: 1 };
   expect(rate(sample, "blue")).toBe(70);

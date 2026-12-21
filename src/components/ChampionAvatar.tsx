@@ -6,7 +6,15 @@ const colors = {
   Bot: "#ac454e",
   Support: "#946322",
 };
-export function Avatar({ c, size = 36 }: { c: Champion; size?: number }) {
+export function Avatar({
+  c,
+  size = 36,
+  eager = false,
+}: {
+  c: Champion;
+  size?: number;
+  eager?: boolean;
+}) {
   return (
     <span
       className="avatar"
@@ -24,15 +32,19 @@ export function Avatar({ c, size = 36 }: { c: Champion; size?: number }) {
           textAnchor="middle"
           fontSize="16"
         >
-          {c.name.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase()}
+          {c.name
+            .replace(/[^a-zA-Z0-9]/g, "")
+            .slice(0, 2)
+            .toUpperCase()}
         </text>
       </svg>
       <img
         alt=""
         key={c.key}
-        loading="lazy"
+        loading={eager ? "eager" : "lazy"}
+        onLoad={(e) => e.currentTarget.classList.add("loaded")}
         src={
-          "https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/" +
+          "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/" +
           c.key +
           ".png"
         }

@@ -22,7 +22,10 @@ Running an adversarial review directly inside **JetBrains Air** (`Codex · GPT-6
 3. **Medium — `flexAlerts` (`draftEngine.ts`):** Static role count kept flagging multi-role picks even after single-role teammates claimed their alternate lanes. Replaced with iterative fixed-point elimination.
 4. **Low — `compMatchup` (`draftEngine.ts`):** `Math.round(±125 / 250)` produced `1` vs `-0`, breaking Blue/Red mirror symmetry by 1 point. Replaced with symmetric half-away-from-zero rounding.
 
-All 4 fixes—plus keyboard shortcuts (`/`, `1–5`, `Z`, `Esc`), non-colliding attrition filters, clickable Huddle action pills, and frosted toast notifications—were implemented via local `codex exec` and locked down with 4 new regression tests (**34/34 passing**).
+All 4 fixes—plus keyboard shortcuts (`/`, `1–5`, `Z`, `Esc`), non-colliding attrition filters, clickable Huddle action pills, and frosted toast notifications—were implemented via local `codex exec` and locked down with 4 new regression tests.
+
+### Final Grand-Prize Sprint (6 High-Impact Upgrades)
+A final `codex exec` pass upgraded portraits to **Riot Data Dragon `16.24.1`** (full 2026 champion coverage with eager priority loading & smooth fade-in), added **1-line explainable tactical rationale** on every recommendation, built the live **Champion Intel Hover Strip**, added URL-validated **Shareable Draft Links (`#draft=...`)**, added the **Head-to-Head Matchup History card** (`C9 vs FLY`: 9 complete series with 1-click `Replay Decider`), added a **zero-friction Quick-Start strip**, and refined the printable **Coach Sheet**. All **36/36** automated tests pass with `0` console errors and `0` horizontal overflow across `390px`, `1280×720`, and `1440×900` on Draft, Scouting, and Replay.
 
 ## Engineering Workflow & Verification
 
@@ -52,6 +55,6 @@ All 4 fixes—plus keyboard shortcuts (`/`, `1–5`, `Z`, `Esc`), non-colliding 
 - **Repository:** https://github.com/zhuanli0719/c9-strata (`main`, `BAD_TRACKED_COUNT=0`)
 - **Full local GRID ETL:** Node 24.22.1 · 745 series · 1,738 games · 45 teams · 156 champions · `363 MiB` peak RSS
 - **Committed offline snapshot:** 16 organizations · 182 series · 540 games (`teams.json` 109.5 KB)
-- **Automated tests:** Vitest **4/4 files, 34/34 tests passing** (`draftEngine`, `scouting`, `recommender`, `etlParser`)
+- **Automated tests:** Vitest **4/4 files, 36/36 tests passing** (`draftEngine`, `scouting`, `recommender`, `etlParser`)
 - **Production build:** `tsc --noEmit && vite build` — 0 errors, 0 chunk warnings
 - **IDE & toolchain:** WebStorm 2026.3.2 + **JetBrains Air** (Codex `GPT-6.3-Astra`) with `.idea/runConfigurations/*.xml`, plus Playwright + Microsoft Edge for end-to-end smoke checks and 1440p visual verification

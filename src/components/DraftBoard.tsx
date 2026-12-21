@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Undo2,
   RotateCcw,
   GitBranch,
+  Link2,
   Printer,
   Search,
   Sparkles,
@@ -49,7 +50,8 @@ import {
   huddleBrief,
   recommendWithLookahead,
 } from "../domain/recommender";
-import { download } from "../domain/exporter";
+import { download, encodeDraft } from "../domain/exporter";
+import { pct } from "../domain/scouting";
 import { Avatar } from "./ChampionAvatar";
 import { Button } from "./Layout";
 function Timer() {
@@ -87,12 +89,15 @@ export function DraftBoard({
   data,
   d,
   set,
+  onOpenScouting,
 }: {
   data: Data;
   d: Draft;
   set: (v: Draft) => void;
+  onOpenScouting?: () => void;
 }) {
   const searchRef = useRef<HTMLInputElement>(null);
+  const [hoveredChampId, hover] = useState<string | null>(null);
   const [toast, notify] = useState<{ message: string } | null>(null);
   useEffect(() => {
     if (!toast) return;
@@ -132,9 +137,9 @@ export function DraftBoard({
         ? huddleBrief(d, data)
         : null;
   const team = (id: string) => data.teams.find((t) => t.id === id)!;
-  const icon = (id: string, size = 36) => {
+  const icon = (id: string, size = 36, eager = false) => {
     const c = data.champions.find((c) => c.id === id);
-    return c ? <Avatar key={id} c={c} size={size} /> : null;
+    return c ? <Avatar key={id} c={c} size={size} eager={eager} /> : null;
   };
   const pool = data.champions.filter(
     (c) =>
@@ -148,7 +153,52 @@ export function DraftBoard({
     set(apply(d, id));
     search("");
   };
-  const recommendations = recommendWithLookahead(d, data);
+  const recommendations = useMemo(
+    () => recommendWithLookahead(d, data),
+    [d, data],
+  );
+  const champ = pool.find((c) => c.id === hoveredChampId);
+  const intel = champ
+    ? [
+        champ.name,
+        champ.roles.join("/"),
+        champ.damageType,
+        `${champ.games + champ.bans} P/B`,
+        `B ${pct(champ.blueWins, champ.blueGames)}% / R ${pct(champ.redWins, champ.redGames)}%`,
+        `FP1 ${champ.firstPickCount ?? 0}`,
+        `R5 ${champ.lastPickCount ?? 0}`,
+        ...sides.flatMap((side) =>
+          data.players
+            .filter((p) => p.teamId === d[`${side}TeamId`])
+            .flatMap((p) =>
+              p.championPool
+                .filter(
+                  (entry) => entry.championId === champ.id && entry.games > 0,
+                )
+                .map(
+                  (entry) =>
+                    `${side === "blue" ? "B" : "R"} Played by ${p.name} ${pct(entry.wins, entry.games)}%`,
+                ),
+            ),
+        ),
+      ].join(" · ")
+    : "Hover any champion to inspect GRID presence, side WR & roster mastery.";
+  function launch() {
+    if (!showcase) return;
+    set(showcase);
+    notify({ message: "C9 vs FLY G5 (2–2) loaded" });
+    isolate(null);
+    setShowHuddle(false);
+  }
+  async function share() {
+    window.history.replaceState(null, "", "#" + encodeDraft(d));
+    try {
+      await navigator.clipboard?.writeText(window.location.href);
+    } catch {
+      // The address bar still holds the shareable link.
+    }
+    notify({ message: "Shareable draft link copied" });
+  }
   function isolate(lane: Role | null) {
     filter("All");
     search("");
@@ -234,16 +284,7 @@ export function DraftBoard({
           Swap Sides
         </Button>
         {showcase && (
-          <Button
-            variant="outline"
-            className="showcase-btn"
-            onClick={() => {
-              set(showcase);
-              notify({ message: "C9 vs FLY G5 (2–2) loaded" });
-              isolate(null);
-              setShowHuddle(false);
-            }}
-          >
+          <Button variant="outline" className="showcase-btn" onClick={launch}>
             <Play />
             C9 vs FLY G5 (2–2)
           </Button>
@@ -520,7 +561,10 @@ export function DraftBoard({
         </section>
       )}
       {matchup && (
-        <section className="panel matchup-bar" aria-label="Win-condition matchup">
+        <section
+          className="panel matchup-bar"
+          aria-label="Win-condition matchup"
+        >
           <div className="row matchup-head">
             <b className="blue">
               {matchup.blueArchetype} ({matchup.blueScore}%)
@@ -539,6 +583,21 @@ export function DraftBoard({
           <small className="matchup-verdict">{matchup.verdict}</small>
         </section>
       )}
+      {editable && !done && showcase && (
+        <div className="panel row quickstart-strip">
+          <b>Start with a real 40-lock LCS Playoffs Game 5</b>
+          <Button size="sm" onClick={launch}>
+            <Play />
+            Launch C9 vs FLY G5
+          </Button>
+          {onOpenScouting && (
+            <Button size="sm" variant="outline" onClick={onOpenScouting}>
+              <Radar />
+              Inspect Rift Map
+            </Button>
+          )}
+        </div>
+      )}
       <div className="workspace">
         <div className="squads">
           {sides.map((s) => {
@@ -552,7 +611,14 @@ export function DraftBoard({
                   value={d[`${s}TeamId`]}
                   disabled={!editable}
                   onChange={(e) =>
-                    set({ ...d, [s + "TeamId"]: e.target.value })
+                    set({
+                      ...d,
+                      [s + "TeamId"]: e.target.value,
+                      ourTeamId:
+                        d.ourTeamId === d[`${s}TeamId`]
+                          ? e.target.value
+                          : d.ourTeamId,
+                    })
                   }
                 >
                   {data.teams
@@ -579,33 +645,34 @@ export function DraftBoard({
                             onClick={() => set(undo(d, i))}
                           >
                             {id ? (
-                              icon(id, k === "Bans" ? 26 : 39)
+                              icon(id, k === "Bans" ? 26 : 39, true)
                             ) : (
                               <small>{x.label}</small>
                             )}
-                            {k === "Picks" && (() => {
-                              const pickedChamp = id
-                                ? data.champions.find((c) => c.id === id)
-                                : undefined;
-                              return (
-                                <span className="pick-label">
-                                  <span>
-                                    {id ||
-                                      (step === x ? "On clock" : "Open slot")}
+                            {k === "Picks" &&
+                              (() => {
+                                const pickedChamp = id
+                                  ? data.champions.find((c) => c.id === id)
+                                  : undefined;
+                                return (
+                                  <span className="pick-label">
+                                    <span>
+                                      {id ||
+                                        (step === x ? "On clock" : "Open slot")}
+                                    </span>
+                                    {pickedChamp &&
+                                      pickedChamp.roles.length > 1 && (
+                                        <em className="flex-pill">
+                                          FLEX{" "}
+                                          {pickedChamp.roles
+                                            .slice(0, 2)
+                                            .map(roleShort)
+                                            .join("/")}
+                                        </em>
+                                      )}
                                   </span>
-                                  {pickedChamp &&
-                                    pickedChamp.roles.length > 1 && (
-                                      <em className="flex-pill">
-                                        FLEX{" "}
-                                        {pickedChamp.roles
-                                          .slice(0, 2)
-                                          .map(roleShort)
-                                          .join("/")}
-                                      </em>
-                                    )}
-                                </span>
-                              );
-                            })()}
+                                );
+                              })()}
                           </button>
                         );
                       })}
@@ -709,9 +776,7 @@ export function DraftBoard({
                   <button
                     key={r}
                     type="button"
-                    className={
-                      "attr-card" + (isSelected ? " attr-active" : "")
-                    }
+                    className={"attr-card" + (isSelected ? " attr-active" : "")}
                     aria-pressed={isSelected}
                     title={`Filter enemy ${r} comfort picks (${targetRow.playerName}: ${targetRow.remaining.length} left)`}
                     onClick={() => isolate(isSelected ? null : r)}
@@ -776,15 +841,16 @@ export function DraftBoard({
             {pool.map((c) => (
               <button
                 key={c.id}
-                title={
-                  c.name +
-                  " · " +
-                  c.roles.join("/") +
-                  " · " +
-                  c.damageType +
-                  " · " +
-                  c.tags.join(" ")
+                aria-describedby={
+                  champ?.id === c.id ? "champ-intel" : undefined
                 }
+                title={
+                  champ?.id === c.id ? intel + "\n" + c.tags.join(" ") : c.name
+                }
+                onMouseEnter={() => hover(c.id)}
+                onFocus={() => hover(c.id)}
+                onMouseLeave={() => hover(null)}
+                onBlur={() => hover(null)}
                 disabled={!step || blocked.has(c.id) || d.moves.includes(c.id)}
                 onClick={() => act(c.id)}
               >
@@ -805,6 +871,9 @@ export function DraftBoard({
               No matching champions · Clear filters
             </button>
           )}
+          <div id="champ-intel" className="champ-intel" title={intel}>
+            {intel}
+          </div>
           <div className="shortcut-hint">
             Shortcuts: <kbd className="kbd">/</kbd> Search ·{" "}
             <kbd className="kbd">1–5</kbd> Quick Apply ·{" "}
@@ -817,44 +886,49 @@ export function DraftBoard({
             <Sparkles />
             AI recommendations <small>2-PLY TOP 5</small>
           </h2>
-          {recommendations.map(({ c, factors, score, callout, reply }, idx) => (
-            <article key={c.id}>
-              <div className="row rec-head">
-                {icon(c.id, 32)}
-                <div className="rec-title">
-                  <b>{c.name}</b>
-                  {callout && <span className="callout">{callout}</span>}
-                </div>
-                <strong>{score}</strong>
-                <Button size="sm" onClick={() => act(c.id)}>
-                  Apply{" "}
-                  <kbd aria-hidden="true" className="kbd">
-                    {idx + 1}
-                  </kbd>
-                </Button>
-              </div>
-              <div className="factors">
-                {factors.map((v, i) => (
-                  <div key={i} title={labels[i] + ": " + v}>
-                    {labels[i]} <span>{v}</span>
-                    <div>
-                      <i style={{ width: v + "%" }} />
-                    </div>
+          {recommendations.map(
+            ({ c, factors, score, callout, reason, reply }, idx) => (
+              <article key={c.id}>
+                <div className="row rec-head">
+                  {icon(c.id, 32, true)}
+                  <div className="rec-title">
+                    <b>{c.name}</b>
+                    {callout && <span className="callout">{callout}</span>}
                   </div>
-                ))}
-              </div>
-              {reply && (
-                <div className="lookahead">
-                  Next reply →{" "}
-                  <span className={reply.side}>
-                    {reply.side.toUpperCase()}{" "}
-                    {reply.kind === "Bans" ? "BAN" : "PICK"} {reply.champion}
-                  </span>{" "}
-                  <small>({reply.score})</small>
+                  <strong>{score}</strong>
+                  <Button size="sm" onClick={() => act(c.id)}>
+                    Apply{" "}
+                    <kbd aria-hidden="true" className="kbd">
+                      {idx + 1}
+                    </kbd>
+                  </Button>
                 </div>
-              )}
-            </article>
-          ))}
+                <div className="factors">
+                  {factors.map((v, i) => (
+                    <div key={i} title={labels[i] + ": " + v}>
+                      {labels[i]} <span>{v}</span>
+                      <div>
+                        <i style={{ width: v + "%" }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="rec-reason" title={reason}>
+                  {reason}
+                </div>
+                {reply && (
+                  <div className="lookahead">
+                    Next reply →{" "}
+                    <span className={reply.side}>
+                      {reply.side.toUpperCase()}{" "}
+                      {reply.kind === "Bans" ? "BAN" : "PICK"} {reply.champion}
+                    </span>{" "}
+                    <small>({reply.score})</small>
+                  </div>
+                )}
+              </article>
+            ),
+          )}
           {!step && (
             <p>
               {done
@@ -877,6 +951,10 @@ export function DraftBoard({
           >
             <GitBranch />
             Save Branch
+          </Button>
+          <Button variant="outline" onClick={share}>
+            <Link2 />
+            Share Link
           </Button>
           <Button
             variant="outline"

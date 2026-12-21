@@ -1,4 +1,55 @@
-import { roles, type Data, type Team, type Side } from "./types";
+import { roles, type Data, type Team, type Side, type Series } from "./types";
+
+export type HeadToHead = {
+  seriesCount: number;
+  ourSeriesWins: number;
+  enemySeriesWins: number;
+  ourGameWins: number;
+  enemyGameWins: number;
+  avgGd15: number | null;
+  recent: Series[];
+};
+
+export function headToHead(ours: Team, enemy: Team, data: Data): HeadToHead {
+  const series = data.series_index
+    .filter(
+      (s) =>
+        !s.incomplete &&
+        ((s.blueTeamId === ours.id && s.redTeamId === enemy.id) ||
+          (s.redTeamId === ours.id && s.blueTeamId === enemy.id)),
+    )
+    .sort((a, b) => b.date.localeCompare(a.date));
+  let ourSeriesWins = 0,
+    enemySeriesWins = 0,
+    ourGameWins = 0,
+    enemyGameWins = 0;
+  let gold = 0,
+    samples = 0;
+  for (const s of series) {
+    let wins = 0;
+    for (const g of s.games) {
+      if (g[`${g.winnerSide}TeamId`] === ours.id) wins++;
+      if (g.goldDiff15 != null) {
+        gold += g.blueTeamId === ours.id ? g.goldDiff15 : -g.goldDiff15;
+        samples++;
+      }
+    }
+    ourGameWins += wins;
+    enemyGameWins += s.games.length - wins;
+    if (wins > s.games.length / 2) ourSeriesWins++;
+    if (wins < s.games.length / 2) enemySeriesWins++;
+  }
+  return {
+    seriesCount: series.length,
+    ourSeriesWins,
+    enemySeriesWins,
+    ourGameWins,
+    enemyGameWins,
+    avgGd15: samples ? gold / samples : null,
+    recent: series.slice(0, 3),
+  };
+}
+
 export const pct = (w: number, g: number) =>
   g ? Math.round((100 * w) / g) : 0;
 export const rate = (t: Team, s: Side) => pct(t[`${s}Wins`], t[`${s}Games`]);
@@ -9,9 +60,7 @@ export const formatGold = (v: number) => {
   if (!rounded) return "0g";
   const sign = rounded > 0 ? "+" : "−";
   const abs = Math.abs(rounded);
-  return abs >= 1000
-    ? `${sign}${(abs / 1000).toFixed(1)}k`
-    : `${sign}${abs}g`;
+  return abs >= 1000 ? `${sign}${(abs / 1000).toFixed(1)}k` : `${sign}${abs}g`;
 };
 export function zoneLabel(gx: number, gy: number): string {
   if (gx <= 2 && gy <= 2) return "Blue Base";

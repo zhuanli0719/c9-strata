@@ -27,6 +27,7 @@ it("computes deterministic 2-ply lookahead replies and callouts", () => {
   expect(list).toHaveLength(5);
   expect(list).toEqual(recommendWithLookahead(d, data));
   for (const item of list) {
+    expect(item.reason.trim().length).toBeGreaterThan(0);
     expect(item.reply).not.toBeNull();
     expect(["blue", "red"]).toContain(item.reply!.side);
     expect(["Bans", "Picks"]).toContain(item.reply!.kind);

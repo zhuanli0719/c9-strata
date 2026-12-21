@@ -16,6 +16,7 @@ import {
 } from "recharts";
 import { ArrowLeftRight, Crown, ScanEye, Sparkles } from "lucide-react";
 import {
+  headToHead,
   depth,
   brief,
   metrics,
@@ -23,20 +24,25 @@ import {
   formatGold,
   pct,
 } from "../domain/scouting";
-import { sides, type Team, type Data } from "../domain/types";
+import { sides, type Team, type Data, type Draft } from "../domain/types";
+import { branch } from "../domain/draftEngine";
+import { Button } from "./Layout";
 import { Avatar } from "./ChampionAvatar";
 import { RiftMap } from "./RiftMap";
 export function ScoutingView({
   data,
   pair,
   pick,
+  openSeries,
 }: {
   data: Data;
   pair: string[];
+  openSeries?: (d: Draft) => void;
   pick: (v: string[]) => void;
 }) {
   const teams = pair.map((id) => data.teams.find((t) => t.id === id)!);
   const [a, b] = teams;
+  const h2h = headToHead(a, b, data);
   const colors = ["#3B82F6", "#EF4444"];
   const values = (label: string, fn: (t: Team) => number) => ({
     label,
@@ -117,6 +123,61 @@ export function ScoutingView({
           );
         })}
       </div>
+      <section className="panel h2h-panel" aria-label="Head-to-head history">
+        <div className="h2h-stats">
+          <div>
+            <small>Series H2H</small>
+            <strong>
+              <span className="blue">
+                {a.shortName} {h2h.ourSeriesWins}
+              </span>{" "}
+              –{" "}
+              <span className="red">
+                {h2h.enemySeriesWins} {b.shortName}
+              </span>
+            </strong>
+          </div>
+          <div>
+            <small>Game H2H</small>
+            <strong>
+              {h2h.ourGameWins} – {h2h.enemyGameWins}
+            </strong>
+          </div>
+          <div>
+            <small>Avg H2H GD@15</small>
+            <strong>
+              {h2h.avgGd15 == null ? "—" : formatGold(h2h.avgGd15)}
+            </strong>
+          </div>
+        </div>
+        <div>
+          {!h2h.seriesCount && (
+            <p>No complete series for this matchup. Select another opponent.</p>
+          )}
+          {h2h.recent.map((s) => (
+            <div className="h2h-clash" key={s.seriesId}>
+              <time>{s.date.slice(0, 10)}</time>
+              <b>{s.format}</b>
+              <strong>
+                {s.blueTeamId === a.id ? a.shortName : b.shortName} {s.score}{" "}
+                {s.redTeamId === b.id ? b.shortName : a.shortName}
+              </strong>
+              <span>{s.tournament}</span>
+              {openSeries && s.games.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    openSeries(branch(s, s.games.length - 1, a.id))
+                  }
+                >
+                  Replay Decider
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
       <RiftMap ours={a} enemy={b} />
       <div className="charts">
         {[
@@ -229,7 +290,7 @@ export function ScoutingView({
                       );
                       return (
                         <span className="p-chip" key={item.champ}>
-                          {champ && <Avatar c={champ} size={20} />}
+                          {champ && <Avatar c={champ} size={20} eager />}
                           {item.champ} <em>{item.count}</em>
                         </span>
                       );
@@ -270,7 +331,10 @@ export function ScoutingView({
                     <span className="player-cell">
                       {r.name}
                       {r.primaryCarry && (
-                        <span className="carry-badge" title="Highest GOLD% + KP% carry lane">
+                        <span
+                          className="carry-badge"
+                          title="Highest GOLD% + KP% carry lane"
+                        >
                           <Crown size={10} /> CARRY
                         </span>
                       )}
@@ -291,11 +355,9 @@ export function ScoutingView({
                       {r.pool.slice(0, 4).map((c) => (
                         <span className="stat" key={c.championId}>
                           <Avatar
-                            c={
-                              data.champions.find(
-                                (x) => x.id === c.championId,
-                              )!
-                            }
+                            c={data.champions.find(
+                              (x) => x.id === c.championId,
+                            )!}
                             size={25}
                           />
                           {c.championId} {pct(c.wins, c.games)}%

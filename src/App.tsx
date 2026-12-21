@@ -8,17 +8,26 @@ const ScoutingView = lazy(() =>
 );
 import { ArchiveView } from "./components/ArchiveView";
 import { fresh } from "./domain/draftEngine";
-import type { Data } from "./domain/types";
-import { dossier } from "./domain/exporter";
+import type { Data, Draft } from "./domain/types";
+import { decodeDraft, dossier } from "./domain/exporter";
 export default function App({ data }: { data: Data }) {
   const [tab, go] = useState(0);
-  const [d, set] = useState(() =>
-    fresh(
-      data.teams.find((t) => t.shortName === "C9")!.id,
-      data.teams.find((t) => t.name === "FlyQuest")!.id,
-    ),
+  const [d, set] = useState(
+    () =>
+      decodeDraft(window.location.hash, data) ??
+      fresh(
+        data.teams.find((t) => t.shortName === "C9")!.id,
+        data.teams.find((t) => t.name === "FlyQuest")!.id,
+      ),
   );
   const [pair, pick] = useState([d.blueTeamId, d.redTeamId]);
+  function openSeries(next: Draft) {
+    set(next);
+    pick([next.blueTeamId, next.redTeamId]);
+    go(0);
+    window.scrollTo(0, 0);
+  }
+  const sheet = dossier(d, data).slice(2).split("\n\n## ");
   return (
     <>
       <Layout
@@ -31,6 +40,7 @@ export default function App({ data }: { data: Data }) {
         <div key={tab} className="view-stage">
           {tab === 0 ? (
             <DraftBoard
+              onOpenScouting={() => go(1)}
               data={data}
               d={d}
               set={(next) => {
@@ -43,21 +53,30 @@ export default function App({ data }: { data: Data }) {
               }}
             />
           ) : tab === 1 ? (
-            <ScoutingView data={data} pair={pair} pick={pick} />
-          ) : (
-            <ArchiveView
+            <ScoutingView
               data={data}
-              open={(next) => {
-                set(next);
-                pick([next.blueTeamId, next.redTeamId]);
-                go(0);
-                window.scrollTo(0, 0);
-              }}
+              pair={pair}
+              pick={pick}
+              openSeries={openSeries}
             />
+          ) : (
+            <ArchiveView data={data} open={openSeries} />
           )}
         </div>
       </main>
-      <pre className="print">{dossier(d, data)}</pre>
+      <div className="print">
+        {sheet.map((section, i) => {
+          const [title, ...lines] = section.split("\n\n");
+          return (
+            <section key={i}>
+              <h2>{title}</h2>
+              {lines.map((line, j) => (
+                <p key={j}>{line}</p>
+              ))}
+            </section>
+          );
+        })}
+      </div>
     </>
   );
 }

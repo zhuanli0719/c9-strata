@@ -1,6 +1,122 @@
 import type { Data, Draft } from "./types";
-import { sequence, locks, compProfile } from "./draftEngine";
+import { apply, over, sequence, locks, compProfile } from "./draftEngine";
 import { brief, formatGold } from "./scouting";
+function base64Url(binary: string) {
+  return btoa(binary)
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+}
+
+export function encodeDraft(d: Draft): string {
+  const json = JSON.stringify({
+    b: d.blueTeamId,
+    r: d.redTeamId,
+    o: d.ourTeamId,
+    f: d.format,
+    u: d.rule,
+    m: d.moves,
+    n: d.note,
+    h: d.history.map((g) => [
+      g.blueTeamId,
+      g.redTeamId,
+      g.winnerSide,
+      g.bluePicks,
+      g.redPicks,
+      g.blueBans,
+      g.redBans,
+    ]),
+  });
+  const binary = Array.from(new TextEncoder().encode(json), (x) =>
+    String.fromCharCode(x),
+  ).join("");
+  return "draft=" + base64Url(binary);
+}
+
+export function decodeDraft(hash: string, data: Data): Draft | null {
+  try {
+    const token = /^#?draft=([A-Za-z0-9_-]+)$/.exec(hash)?.[1];
+    if (!token) return null;
+    const binary = atob(token.replaceAll("-", "+").replaceAll("_", "/"));
+    if (base64Url(binary) !== token) return null;
+    const bytes = Uint8Array.from(binary, (x) => x.charCodeAt(0));
+    const value: unknown = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+    );
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      return null;
+    const { b, r, o, f, u, m, n, h } = value as Record<string, unknown>;
+    const team = (id: unknown): id is string =>
+      data.teams.some((t) => t.id === id);
+    const ids = new Set(data.champions.map((c) => c.id));
+    const valid = (list: unknown): list is string[] =>
+      Array.isArray(list) && list.every((id) => ids.has(id));
+    if (
+      !team(b) ||
+      !team(r) ||
+      b === r ||
+      (o !== b && o !== r) ||
+      (f !== 3 && f !== 5) ||
+      (u !== "Hard Fearless" && u !== "Soft Fearless" && u !== "Standard") ||
+      typeof n !== "string" ||
+      !valid(m) ||
+      m.length > sequence.length ||
+      !Array.isArray(h) ||
+      h.length > f
+    )
+      return null;
+    let draft: Draft = {
+      blueTeamId: b,
+      redTeamId: r,
+      ourTeamId: o,
+      format: f,
+      rule: u,
+      moves: [],
+      history: [],
+      note: n,
+    };
+    const five = (list: unknown): list is string[] =>
+      valid(list) && list.length === 5;
+    for (const row of h as unknown[]) {
+      if (!Array.isArray(row) || row.length !== 7 || over(draft)) return null;
+      const [blue, red, winner, bp, rp, bb, rb] = row as unknown[];
+      if (
+        !((blue === b && red === r) || (blue === r && red === b)) ||
+        (winner !== "blue" && winner !== "red") ||
+        !five(bp) ||
+        !five(rp) ||
+        !five(bb) ||
+        !five(rb) ||
+        new Set([...bp, ...rp, ...bb, ...rb]).size !== 20
+      )
+        return null;
+      draft.history.push({
+        blueTeamId: blue,
+        redTeamId: red,
+        winnerSide: winner,
+        gameNumber: draft.history.length + 1,
+        durationSec: 0,
+        bluePicks: bp,
+        redPicks: rp,
+        blueBans: bb,
+        redBans: rb,
+        firstBloodSide: null,
+        firstBaronSide: null,
+        firstTowerSide: null,
+        firstDragonSide: null,
+      });
+    }
+    for (const id of m) {
+      const next = apply(draft, id);
+      if (next === draft) return null;
+      draft = next;
+    }
+    return draft;
+  } catch {
+    return null;
+  }
+}
+
 export function dossier(d: Draft, data: Data) {
   const team = (id: string) => data.teams.find((t) => t.id === id)!;
   const blue = team(d.blueTeamId),
@@ -13,7 +129,9 @@ export function dossier(d: Draft, data: Data) {
   const compLines = (["blue", "red"] as const).map((s) => {
     const p = compProfile(d, data, s);
     const label = s === "blue" ? blue.name : red.name;
-    const warn = p.warnings.length ? " · Warnings: " + p.warnings.join(", ") : "";
+    const warn = p.warnings.length
+      ? " · Warnings: " + p.warnings.join(", ")
+      : "";
     return `- ${label} (${s}): ${p.archetype} · AD ${p.ad} / AP ${p.ap} / MIX ${p.mixed}${warn}`;
   });
   return [
