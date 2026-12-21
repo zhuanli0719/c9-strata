@@ -1,0 +1,538 @@
+import { useEffect, useState } from "react";
+import {
+  ArrowLeftRight,
+  Undo2,
+  RotateCcw,
+  GitBranch,
+  Printer,
+  Search,
+  Sparkles,
+  ShieldBan,
+  LockKeyhole,
+  Check,
+  ChevronRight,
+  NotebookPen,
+} from "lucide-react";
+import {
+  sides,
+  roles,
+  type Data,
+  type Draft,
+  type Rule,
+  type Side,
+} from "../domain/types";
+import {
+  apply,
+  complete,
+  fresh,
+  locks,
+  other,
+  over,
+  pinch,
+  sequence,
+  undo,
+  wins,
+} from "../domain/draftEngine";
+import { recommend } from "../domain/recommender";
+import { download } from "../domain/exporter";
+import { Avatar } from "./ChampionAvatar";
+import { Button } from "./Layout";
+function Timer() {
+  const [on, toggle] = useState(
+      () => sessionStorage.getItem("strata:timer") === "on",
+    ),
+    [seconds, tick] = useState(30);
+  useEffect(() => {
+    if (!on) return;
+    const id = setInterval(() => tick((x) => Math.max(0, x - 1)), 1000);
+    return () => clearInterval(id);
+  }, [on]);
+  return (
+    <button
+      className={on && seconds <= 5 ? "amber" : ""}
+      aria-label="Draft timer"
+      aria-pressed={on}
+      onClick={() => {
+        sessionStorage.setItem("strata:timer", on ? "off" : "on");
+        toggle(!on);
+        tick(30);
+      }}
+    >
+      {on ? "0:" + String(seconds).padStart(2, "0") : "Timer off"}
+    </button>
+  );
+}
+const labels = [
+  "Pool pinch / meta",
+  "Comp balance",
+  "Synergy / counter",
+  "Side / team fit",
+];
+export function DraftBoard({
+  data,
+  d,
+  set,
+}: {
+  data: Data;
+  d: Draft;
+  set: (v: Draft) => void;
+}) {
+  const [query, search] = useState(""),
+    [role, filter] = useState("All"),
+    [winner, choose] = useState<Side>("blue");
+  const key = "strata:v1:" + data.live;
+  const [branches, save] = useState<Draft[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [compare, select] = useState<number[]>([]),
+    [error, report] = useState("");
+  const n = d.moves.length,
+    done = over(d),
+    step = done ? undefined : sequence[n],
+    active = step?.side ?? "blue",
+    blocked = locks(d, active);
+  const team = (id: string) => data.teams.find((t) => t.id === id)!;
+  const icon = (id: string, size = 36) => {
+    const c = data.champions.find((c) => c.id === id);
+    return c ? <Avatar key={id} c={c} size={size} /> : null;
+  };
+  const pool = data.champions.filter(
+    (c) =>
+      (role === "All" || c.roles.some((r) => r === role)) &&
+      c.name.toLowerCase().includes(query.toLowerCase()),
+  );
+  const act = (id: string) => {
+    set(apply(d, id));
+    search("");
+  };
+  function store(list: Draft[]) {
+    try {
+      localStorage.setItem(key, JSON.stringify(list));
+      save(list);
+      select([]);
+      report("");
+    } catch {
+      report("Storage full or blocked. Export JSON to keep the draft.");
+    }
+  }
+  const editable = !n && !d.history.length;
+  return (
+    <>
+      <div className="row toolbar">
+        <h1>
+          Fearless Draft <span>War Room</span>
+        </h1>
+        <select
+          aria-label="Format"
+          disabled={!editable}
+          value={d.format}
+          onChange={(e) => set({ ...d, format: +e.target.value as 3 | 5 })}
+        >
+          <option value={3}>BO3</option>
+          <option value={5}>BO5</option>
+        </select>
+        <select
+          aria-label="Ruleset"
+          disabled={!!n || done}
+          value={d.rule}
+          onChange={(e) => set({ ...d, rule: e.target.value as Rule })}
+        >
+          {["Hard Fearless", "Soft Fearless", "Standard"].map((r) => (
+            <option key={r}>{r}</option>
+          ))}
+        </select>
+        <Button
+          variant="outline"
+          disabled={!!n || done}
+          onClick={() =>
+            set({ ...d, blueTeamId: d.redTeamId, redTeamId: d.blueTeamId })
+          }
+        >
+          <ArrowLeftRight />
+          Swap Sides
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            if (editable || confirm("Clear series history and notes?"))
+              set({
+                ...fresh(d.blueTeamId, d.redTeamId),
+                format: d.format,
+                rule: d.rule,
+              });
+          }}
+        >
+          New Series
+        </Button>
+      </div>
+      <div className="panel timeline row">
+        <b className="blue">
+          {team(d.blueTeamId).shortName}　{wins(d, "blue")}
+        </b>
+        <span>:</span>
+        <b className="red">
+          {wins(d, "red")}　{team(d.redTeamId).shortName}
+        </b>
+        {Array.from({ length: d.format }, (_, i) => {
+          const g = d.history[i];
+          return (
+            <button
+              key={i}
+              className={i === d.history.length && !done ? "current" : ""}
+              disabled={!g && i !== d.history.length}
+              onClick={() => {
+                if (
+                  g &&
+                  confirm(
+                    "Replay from G" +
+                      (i + 1) +
+                      "? Later games will be removed.",
+                  )
+                )
+                  set({
+                    ...d,
+                    blueTeamId: g.blueTeamId,
+                    redTeamId: g.redTeamId,
+                    history: d.history.slice(0, i),
+                    moves: [],
+                  });
+              }}
+            >
+              G{i + 1}{" "}
+              {g ? (
+                <>
+                  <span className={g.winnerSide}>
+                    {team(g[`${g.winnerSide}TeamId`]).shortName} W
+                  </span>
+                  <span className="stack">
+                    {[...g.bluePicks, ...g.redPicks].map((c) => icon(c, 15))}
+                  </span>
+                </>
+              ) : i === d.history.length && !done ? (
+                " / LIVE"
+              ) : (
+                ""
+              )}
+            </button>
+          );
+        })}
+        <div className="row ml-auto">
+          <Button variant="ghost" disabled={!n} onClick={() => set(undo(d))}>
+            <Undo2 />
+            Undo
+          </Button>
+          <Button variant="ghost" disabled={!n} onClick={() => set(undo(d, 0))}>
+            <RotateCcw />
+            Reset Game
+          </Button>
+        </div>
+      </div>
+      <div className={"turn row " + active}>
+        {step ? (
+          <>
+            <ShieldBan />
+            <b>
+              {active.toUpperCase()} SIDE　/　
+              {step.kind === "Bans" ? "BAN" : "PICK"} {step.label}
+            </b>
+            <span>
+              Phase {step.phase} · Step {n + 1} / 20
+            </span>
+          </>
+        ) : done ? (
+          <b>
+            Series complete ·{" "}
+            {
+              team(
+                wins(d, "blue") > wins(d, "red") ? d.blueTeamId : d.redTeamId,
+              ).name
+            }{" "}
+            wins
+          </b>
+        ) : (
+          <>
+            <select
+              aria-label="Winner"
+              value={winner}
+              onChange={(e) => choose(e.target.value as Side)}
+            >
+              <option value="blue">Blue wins</option>
+              <option value="red">Red wins</option>
+            </select>
+            <Button onClick={() => set(complete(d, winner))}>
+              Complete Game & Advance <ChevronRight />
+            </Button>
+          </>
+        )}
+        {step && <Timer key={n} />}
+        <div className="track">
+          {sequence.map((x, i) => (
+            <button
+              key={i}
+              title={"Jump to step " + (i + 1) + " · " + x.kind + " " + x.label}
+              disabled={i >= n}
+              className={x.side + (i === n && !done ? " now" : "")}
+              onClick={() => set(undo(d, i))}
+            >
+              {d.moves[i] ? <Check /> : x.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {pinch(d, data.players, d.blueTeamId === d.ourTeamId ? "red" : "blue")
+        .filter((r) => r.alert && !done)
+        .map((r) => (
+          <p className="warning" key={r.role}>
+            Enemy {r.role} Pool Pinched: {r.left.length} comfort picks left ·{" "}
+            {r.left.join(", ") || "None"}
+          </p>
+        ))}
+      <div className="workspace">
+        <div className="squads">
+          {sides.map((s) => (
+            <section key={s} className={"panel squad " + s}>
+              <div className="eyebrow">● {s} side</div>
+              <select
+                aria-label={s + " team"}
+                value={d[`${s}TeamId`]}
+                disabled={!editable}
+                onChange={(e) => set({ ...d, [s + "TeamId"]: e.target.value })}
+              >
+                {data.teams
+                  .filter((t) => t.id !== d[`${other(s)}TeamId`])
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+              </select>
+              {(["Bans", "Picks"] as const).map((k) => (
+                <div key={k}>
+                  <h3>{k}</h3>
+                  <div className={k}>
+                    {sequence.map((x, i) => {
+                      if (x.side !== s || x.kind !== k) return null;
+                      const id = d.moves[i];
+                      return (
+                        <button
+                          className={step === x ? "current" : ""}
+                          key={i}
+                          disabled={!id}
+                          title={id ? "Rewind to " + x.label : x.label}
+                          onClick={() => set(undo(d, i))}
+                        >
+                          {id ? (
+                            icon(id, k === "Bans" ? 26 : 39)
+                          ) : (
+                            <small>{x.label}</small>
+                          )}
+                          {k === "Picks" && (
+                            <span>
+                              {id || (step === x ? "On clock" : "Open slot")}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </section>
+          ))}
+          <div className="panel lock">
+            <h3>
+              <LockKeyhole />
+              Fearless lockout · {active} · {blocked.size}
+            </h3>
+            {blocked.size ? (
+              [...blocked].map((c) => icon(c, 23))
+            ) : (
+              <span>
+                {d.rule === "Standard"
+                  ? "Standard · no cross-game locks"
+                  : "Completed picks lock here next game."}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <section className="panel catalog">
+          <h2>
+            Champion pool <small>{pool.length}</small>
+          </h2>
+          <label className="row field">
+            <Search />
+            <input
+              placeholder="Search champions…"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+          </label>
+          <div className="filters">
+            {["All", ...roles].map((r, i) => (
+              <button
+                key={r}
+                className={r === role ? "active" : ""}
+                onClick={() => filter(r)}
+              >
+                {["All", "Top", "Jg", "Mid", "Bot", "Sup"][i]}
+              </button>
+            ))}
+          </div>
+          <div className="pool">
+            {pool.map((c) => (
+              <button
+                key={c.id}
+                title={
+                  c.name +
+                  " · " +
+                  c.roles.join("/") +
+                  " · " +
+                  c.damageType +
+                  " · " +
+                  c.tags.join(" ")
+                }
+                disabled={!step || blocked.has(c.id) || d.moves.includes(c.id)}
+                onClick={() => act(c.id)}
+              >
+                <Avatar c={c} size={47} />
+                <span>{c.name}</span>
+                {blocked.has(c.id) && <em>FEARLESS</em>}
+              </button>
+            ))}
+          </div>
+          {!pool.length && (
+            <button
+              onClick={() => {
+                search("");
+                filter("All");
+              }}
+            >
+              No matching champions · Clear filters
+            </button>
+          )}
+        </section>
+        <section className="panel rec">
+          <h2>
+            <Sparkles />
+            AI recommendations <small>TOP 5</small>
+          </h2>
+          {recommend(d, data).map(({ c, factors, score }) => (
+            <article key={c.id}>
+              <div className="row">
+                {icon(c.id, 32)}
+                <b>{c.name}</b>
+                <strong>{score}</strong>
+                <Button size="sm" onClick={() => act(c.id)}>
+                  Apply
+                </Button>
+              </div>
+              <div className="factors">
+                {factors.map((v, i) => (
+                  <div key={i} title={labels[i] + ": " + v}>
+                    {labels[i]} <span>{v}</span>
+                    <div>
+                      <i style={{ width: v + "%" }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </article>
+          ))}
+          {!step && (
+            <p>
+              {done
+                ? "Start a new series to scout the opener."
+                : "Select the winner above to calculate the next opener."}
+            </p>
+          )}
+        </section>
+      </div>
+      <section className="panel notes">
+        <div className="row">
+          <h2>
+            <NotebookPen />
+            Coach notes
+          </h2>
+          <Button onClick={() => store([structuredClone(d), ...branches])}>
+            <GitBranch />
+            Save Branch
+          </Button>
+          <Button variant="outline" onClick={() => download(d, data)}>
+            Markdown
+          </Button>
+          <Button variant="outline" onClick={() => download(d, data, true)}>
+            JSON
+          </Button>
+          <Button variant="outline" onClick={() => window.print()}>
+            <Printer />
+            Coach Sheet
+          </Button>
+        </div>
+        <textarea
+          value={d.note}
+          placeholder="Record a flex, a target ban or the next rotation…"
+          onChange={(e) => set({ ...d, note: e.target.value })}
+        />
+        <p className="amber">{error}</p>
+        {!!branches.length && <h3>What-if branches · Select two to compare</h3>}
+        {branches.map((v, i) => (
+          <div className="row branch" key={i}>
+            <input
+              type="checkbox"
+              aria-label={"Compare " + i}
+              checked={compare.includes(i)}
+              onChange={(e) =>
+                select(
+                  e.target.checked
+                    ? [...compare.slice(-1), i]
+                    : compare.filter((x) => x !== i),
+                )
+              }
+            />
+            #{branches.length - i} · {team(v.blueTeamId).shortName} vs{" "}
+            {team(v.redTeamId).shortName} · G{v.history.length + 1} ·{" "}
+            {v.moves.length}/20 · {v.rule}
+            <Button variant="outline" onClick={() => set(v)}>
+              Restore
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => store(branches.filter((_, j) => j !== i))}
+            >
+              Remove
+            </Button>
+          </div>
+        ))}
+        <div className="comparison">
+          {compare.map((i) => {
+            const v = branches[i];
+            return (
+              <article key={i}>
+                <h2>
+                  #{branches.length - i} · BO{v.format} · {v.rule}
+                </h2>
+                {v.history.map((g) => (
+                  <p key={g.gameNumber}>
+                    G{g.gameNumber} · {g.winnerSide} W ·{" "}
+                    {[...g.bluePicks, ...g.redPicks].join(", ")}
+                  </p>
+                ))}
+                {v.moves.map((c, j) => (
+                  <p key={j} className={sequence[j].side}>
+                    {sequence[j].label} {sequence[j].kind} · {c}
+                  </p>
+                ))}
+                <p>{v.note}</p>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    </>
+  );
+}

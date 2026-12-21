@@ -1,0 +1,15 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Dev Server" type="js.build_tools.npm" factoryName="npm">
+    <package-json value="$PROJECT_DIR$/package.json" />
+    <command value="run" />
+    <scripts><script value="dev" /></scripts>
+    <node-interpreter value="project" />
+    <envs>
+      <env name="npm_config_cache" value="G:\c9_hackathon\.npm-cache" />
+      <env name="TEMP" value="G:\Temp" />
+      <env name="TMP" value="G:\Temp" />
+      <env name="STL_DATA_DIR" value="G:\c9_hackathon\stl-hackathon-2026-grid-starter" />
+    </envs>
+    <method v="2" />
+  </configuration>
+</component>

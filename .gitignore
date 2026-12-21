@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.zst
+*.jsonl
+*.jsonl.zst
+*.csv
+stl-hackathon-2026-grid-starter/
+.npm-cache/
+.env.local
+src/data/generated/
+.vite/
+playwright-report/
+test-results/
