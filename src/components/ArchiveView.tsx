@@ -35,7 +35,7 @@ export function ArchiveView({
         <h1>
           Series <span>Archive</span>
         </h1>
-        <small>{matches.length} SERIES</small>
+        <small>{matches.length} Series</small>
       </div>
       <div className="row panel tools">
         <input
@@ -95,7 +95,9 @@ export function ArchiveView({
         <details key={s.seriesId} className="panel">
           <summary className="arch-summary">
             {s.incomplete && <span className="badge amber">Partial</span>}
-            <span className="arch-date">{s.date}</span>
+            <time className="arch-date" dateTime={s.date}>
+              {s.date}
+            </time>
             <span className="badge">{s.format}</span>
             <b className="arch-match">
               <span>{name(s.blueTeamId)}</span>
@@ -120,18 +122,14 @@ export function ArchiveView({
                 </b>
                 {g.goldDiff15 != null && (
                   <span
-                    className={
-                      "badge " + (g.goldDiff15 >= 0 ? "blue" : "red")
-                    }
+                    className={"badge " + (g.goldDiff15 >= 0 ? "blue" : "red")}
                   >
                     GD@15 {formatGold(Math.abs(g.goldDiff15))}{" "}
                     {g.goldDiff15 >= 0 ? "Blue" : "Red"}
                   </span>
                 )}
                 {g.laneBias && g.laneBias !== "Even" && (
-                  <span className="badge amber">
-                    {g.laneBias} Strongside
-                  </span>
+                  <span className="badge amber">{g.laneBias} Strongside</span>
                 )}
                 {(["Blood", "Tower", "Dragon", "Baron"] as const).map((k) => (
                   <span key={k} className={"badge " + g[`first${k}Side`]}>

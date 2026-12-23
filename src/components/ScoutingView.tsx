@@ -8,13 +8,14 @@ import {
   AreaChart,
   Area,
   BarChart,
+  Rectangle,
   Bar,
   XAxis,
   YAxis,
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { ArrowLeftRight, Crown, ScanEye, Sparkles } from "lucide-react";
+import { ArrowLeftRight, Crown, ScanEye, ListOrdered } from "lucide-react";
 import {
   headToHead,
   depth,
@@ -29,6 +30,43 @@ import { branch } from "../domain/draftEngine";
 import { Button } from "./Layout";
 import { Avatar } from "./ChampionAvatar";
 import { RiftMap } from "./RiftMap";
+const colors = ["#60A5FA", "#F87171"];
+
+function ChartTooltip({
+  active,
+  label,
+  payload,
+}: {
+  active?: boolean;
+  label?: string | number;
+  payload?: readonly {
+    name?: string | number;
+    value?: unknown;
+    dataKey?: unknown;
+    payload?: { label?: string };
+  }[];
+}) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="chart-tooltip">
+      {payload[0].payload?.label ?? label}
+      {payload.map(({ name, value, dataKey }) => (
+        <div key={String(dataKey)} className="chart-tooltip-row">
+          <span
+            className="dot"
+            aria-hidden="true"
+            style={{ color: colors[dataKey === "blue" ? 0 : 1] }}
+          />
+          {name}
+          <strong className="chart-tooltip-val">
+            {Math.round(Number(value))}%
+          </strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ScoutingView({
   data,
   pair,
@@ -43,7 +81,7 @@ export function ScoutingView({
   const teams = pair.map((id) => data.teams.find((t) => t.id === id)!);
   const [a, b] = teams;
   const h2h = headToHead(a, b, data);
-  const colors = ["#3B82F6", "#EF4444"];
+
   const values = (label: string, fn: (t: Team) => number) => ({
     label,
     blue: fn(a),
@@ -60,17 +98,16 @@ export function ScoutingView({
   ];
   const axes = (
     <>
-      <CartesianGrid vertical={false} stroke="#25334a" />
+      <CartesianGrid
+        vertical={false}
+        stroke="rgba(255,255,255,0.05)"
+        strokeDasharray="3 3"
+      />
       <XAxis dataKey="label" />
       <YAxis domain={[0, 100]} width={34} />
     </>
   );
-  const tooltip = (
-    <Tooltip
-      cursor={{ fill: "#ffffff09" }}
-      contentStyle={{ background: "#070B12", border: "none" }}
-    />
-  );
+
   return (
     <>
       <div className="row toolbar">
@@ -182,7 +219,7 @@ export function ScoutingView({
       <div className="charts">
         {[
           <RadarChart data={objectives} outerRadius="68%">
-            <PolarGrid stroke="#334463" />
+            <PolarGrid stroke="rgba(255,255,255,0.07)" />
             <PolarAngleAxis dataKey="label" />
             <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
             {sides.map((s, i) => (
@@ -192,18 +229,29 @@ export function ScoutingView({
                 name={teams[i].name}
                 dataKey={s}
                 fill={colors[i]}
-                fillOpacity={0.22}
+                fillOpacity={0.14}
                 stroke={colors[i]}
-                strokeWidth={2}
+                strokeWidth={1.5}
               />
             ))}
-            {tooltip}
+            <Tooltip content={<ChartTooltip />} cursor={false} />
           </RadarChart>,
           <AreaChart
             data={(["early", "mid", "late"] as const).map((k) =>
-              values(k, (t) => t.tempoCurve[k]),
+              values(
+                k.charAt(0).toUpperCase() + k.slice(1),
+                (t) => t.tempoCurve[k],
+              ),
             )}
           >
+            <defs>
+              {["areaBlue", "areaRed"].map((id, i) => (
+                <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={colors[i]} stopOpacity={0.16} />
+                  <stop offset="100%" stopColor={colors[i]} stopOpacity={0} />
+                </linearGradient>
+              ))}
+            </defs>
             {axes}
             {sides.map((s, i) => (
               <Area
@@ -212,18 +260,45 @@ export function ScoutingView({
                 name={teams[i].name}
                 type="monotone"
                 dataKey={s}
-                strokeWidth={3}
-                fillOpacity={0.12}
-                dot
-                fill={colors[i]}
+                strokeWidth={1.75}
+                fillOpacity={1}
+                dot={false}
+                activeDot={{ r: 3.5, strokeWidth: 1.5, stroke: "#141417" }}
+                fill={i === 0 ? "url(#areaBlue)" : "url(#areaRed)"}
                 stroke={colors[i]}
               />
             ))}
-            {tooltip}
+            <Tooltip
+              content={<ChartTooltip />}
+              cursor={{ stroke: "rgba(255,255,255,0.14)", strokeWidth: 1 }}
+            />
           </AreaChart>,
           <BarChart
-            data={sides.map((k) => values(k + " side", (t) => rate(t, k)))}
+            data={sides.map((k) =>
+              values(k === "blue" ? "Blue Side" : "Red Side", (t) =>
+                rate(t, k),
+              ),
+            )}
           >
+            <defs>
+              <pattern
+                id="diagHatch"
+                width="8"
+                height="8"
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(45)"
+              >
+                <line
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="8"
+                  stroke="#ffffff"
+                  strokeWidth="1.5"
+                  strokeOpacity="0.045"
+                />
+              </pattern>
+            </defs>
             {axes}
             {sides.map((s, i) => (
               <Bar
@@ -232,22 +307,30 @@ export function ScoutingView({
                 name={teams[i].name}
                 dataKey={s}
                 radius={[4, 4, 0, 0]}
-                maxBarSize={38}
+                maxBarSize={22}
+                background={
+                  <Rectangle fill="url(#diagHatch)" radius={[4, 4, 0, 0]} />
+                }
                 fill={colors[i]}
               />
             ))}
-            {tooltip}
+            <Tooltip
+              content={<ChartTooltip />}
+              cursor={{ fill: "rgba(255,255,255,0.03)" }}
+            />
           </BarChart>,
         ].map((chart, i) => (
           <section key={i} className="panel">
             <h2>
-              {
-                [
-                  "First objective control %",
-                  "Tempo · kill & objective share %",
-                  "Side win rate %",
-                ][i]
-              }
+              {["Objective Control", "Tempo Share", "Side Win Rate"][i]}
+              <span className="chart-legend">
+                {teams.map((team, index) => (
+                  <span key={team.id} style={{ color: colors[index] }}>
+                    <span className="dot" aria-hidden="true" />
+                    {team.shortName}
+                  </span>
+                ))}
+              </span>
             </h2>
             <ResponsiveContainer width="100%" height={225}>
               {chart}
@@ -258,7 +341,7 @@ export function ScoutingView({
       <section className="panel brief">
         <h2>
           <ScanEye />
-          Pre-match coach brief
+          Match Brief
         </h2>
         {brief(a, b, data).map((l, i) => (
           <p key={i}>
@@ -270,8 +353,8 @@ export function ScoutingView({
         {teams.map((t, i) => (
           <section key={t.id} className={"panel priority-card " + sides[i]}>
             <h2>
-              <Sparkles />
-              {t.name} · Draft priority DNA
+              <ListOrdered />
+              {t.name} · Draft Priority
             </h2>
             {(
               [
@@ -306,7 +389,7 @@ export function ScoutingView({
       </div>
       {teams.map((t, i) => (
         <section className="panel tableWrap" key={i}>
-          <h2 className={sides[i]}>{t.name} · Role pool &amp; carry DNA</h2>
+          <h2 className={sides[i]}>{t.name} · Roster &amp; Carry Share</h2>
           <table>
             <thead>
               <tr>
@@ -335,7 +418,7 @@ export function ScoutingView({
                           className="carry-badge"
                           title="Highest GOLD% + KP% carry lane"
                         >
-                          <Crown size={10} /> CARRY
+                          <Crown strokeWidth={1.5} size={10} /> CARRY
                         </span>
                       )}
                     </span>

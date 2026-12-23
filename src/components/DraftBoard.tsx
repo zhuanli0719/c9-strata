@@ -7,7 +7,7 @@ import {
   Link2,
   Printer,
   Search,
-  Sparkles,
+  Crosshair,
   ShieldBan,
   LockKeyhole,
   Check,
@@ -15,7 +15,7 @@ import {
   NotebookPen,
   Play,
   Radar,
-  Wand2,
+  FastForward,
   X,
   Zap,
 } from "lucide-react";
@@ -378,7 +378,7 @@ export function DraftBoard({
                 notify({ message: "Auto-Fill completed (20/20)" });
             }}
           >
-            <Wand2 />
+            <FastForward />
             Auto-Fill
           </Button>
           <Button variant="ghost" disabled={!n} onClick={() => set(undo(d))}>
@@ -459,7 +459,7 @@ export function DraftBoard({
         ))}
       {enemyFlex.length > 0 && !done && (
         <div className="flex-radar">
-          <Radar size={15} />
+          <Radar strokeWidth={1.5} size={15} />
           <b>Enemy Flex Radar:</b>
           {enemyFlex.map((f) => (
             <span key={f.championId}>
@@ -605,7 +605,9 @@ export function DraftBoard({
             const totalDmg = Math.max(1, comp.count);
             return (
               <section key={s} className={"panel squad " + s}>
-                <div className="eyebrow">● {s} side</div>
+                <div className="eyebrow">
+                  <span className="dot" aria-hidden="true" /> {s} side
+                </div>
                 <select
                   aria-label={s + " team"}
                   value={d[`${s}TeamId`]}
@@ -749,7 +751,7 @@ export function DraftBoard({
           <div className="panel lock">
             <h3>
               <LockKeyhole />
-              Fearless lockout · {active} · {blocked.size}
+              Fearless Lockout · {active} · {blocked.size}
             </h3>
             {blocked.size ? (
               [...blocked].map((c) => icon(c, 23))
@@ -804,7 +806,7 @@ export function DraftBoard({
 
         <section className="panel catalog">
           <h2>
-            Champion pool <small>{pool.length}</small>
+            Champion Pool <small>{pool.length}</small>
           </h2>
           <label className="row field">
             <Search />
@@ -834,7 +836,7 @@ export function DraftBoard({
             >
               Showing enemy {enemyPinchRow.role} comfort (
               {enemyPinchRow.remaining.length}) · {enemyPinchRow.playerName}{" "}
-              <X size={13} />
+              <X strokeWidth={1.5} size={13} />
             </button>
           )}
           <div className="pool">
@@ -883,8 +885,8 @@ export function DraftBoard({
         </section>
         <section className="panel rec">
           <h2>
-            <Sparkles />
-            AI recommendations <small>2-PLY TOP 5</small>
+            <Crosshair />
+            Draft Recommendations <small>2-ply top 5</small>
           </h2>
           {recommendations.map(
             ({ c, factors, score, callout, reason, reply }, idx) => (
@@ -942,7 +944,7 @@ export function DraftBoard({
         <div className="row">
           <h2>
             <NotebookPen />
-            Coach notes
+            Coach Notes
           </h2>
           <Button
             onClick={() =>

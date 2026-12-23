@@ -31,13 +31,15 @@ export function Layout({
 }) {
   const badgeLabel =
     (live ? "GRID LIVE" : "GRID DATA") +
-    (gamesCount ? ` · ${gamesCount.toLocaleString()} GAMES` : "");
+    (gamesCount ? ` · ${gamesCount.toLocaleString("en-US")} GAMES` : "");
   return (
     <header>
       <div className="frame row">
         <div className="brand">
-          <Layers3 size={30} />
-          C9 <strong>STRATA</strong>
+          <span className="brand-mark">
+            <Layers3 size={16} strokeWidth={1.5} />
+          </span>
+          C9 Strata
         </div>
         <nav>
           {[Swords, ChartNoAxesCombined, Archive].map((Icon, i) => (
@@ -46,12 +48,14 @@ export function Layout({
               className={tab === i ? "active" : ""}
               onClick={() => go(i)}
             >
-              <Icon size={17} />
+              <Icon size={17} strokeWidth={1.5} />
               {["Draft War Room", "Macro Scouting", "Series Archive"][i]}
             </button>
           ))}
         </nav>
-        <span className="badge green">● {badgeLabel}</span>
+        <span className="badge green">
+          <span className="dot" aria-hidden="true" /> {badgeLabel}
+        </span>
       </div>
     </header>
   );

@@ -37,12 +37,12 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
     ]),
   );
 
-  const hotOurs = (ours.earlyMap ?? []).slice().sort((a, b) =>
-    metric === "fb" ? b.fb - a.fb : b.kills - a.kills,
-  )[0];
-  const hotEnemy = (enemy.earlyMap ?? []).slice().sort((a, b) =>
-    metric === "fb" ? b.fb - a.fb : b.kills - a.kills,
-  )[0];
+  const hotOurs = (ours.earlyMap ?? [])
+    .slice()
+    .sort((a, b) => (metric === "fb" ? b.fb - a.fb : b.kills - a.kills))[0];
+  const hotEnemy = (enemy.earlyMap ?? [])
+    .slice()
+    .sort((a, b) => (metric === "fb" ? b.fb - a.fb : b.kills - a.kills))[0];
 
   const activeKey = selected ? `${selected.gx},${selected.gy}` : null;
   const activeOurs = activeKey ? oursMap.get(activeKey) : hotOurs;
@@ -64,7 +64,7 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
       <div className="row rift-header">
         <h2>
           <Compass />
-          Early-game tactical map <small>&lt;15 MIN · GRID COORDS</small>
+          Early Tactical Map <small>&lt;15 min · GRID coords</small>
         </h2>
         <div className="segmented" role="group" aria-label="Map team filter">
           {(
@@ -113,29 +113,43 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
           >
             <defs>
               <linearGradient id="riverGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.14" />
-                <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.06" />
-                <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.14" />
+                <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.08" />
+                <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.03" />
+                <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.08" />
               </linearGradient>
               <radialGradient id="blueBase" cx="0%" cy="100%" r="45%">
-                <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
+                <stop offset="0%" stopColor="#60a5fa" stopOpacity="0.12" />
+                <stop offset="100%" stopColor="#60a5fa" stopOpacity="0" />
               </radialGradient>
               <radialGradient id="redBase" cx="100%" cy="0%" r="45%">
-                <stop offset="0%" stopColor="#ef4444" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#ef4444" stopOpacity="0" />
+                <stop offset="0%" stopColor="#f87171" stopOpacity="0.12" />
+                <stop offset="100%" stopColor="#f87171" stopOpacity="0" />
               </radialGradient>
             </defs>
 
-            <rect x="0" y="0" width="360" height="360" fill="#080f1d" rx="10" />
-            <rect x="0" y="0" width="360" height="360" fill="url(#blueBase)" rx="10" />
-            <rect x="0" y="0" width="360" height="360" fill="url(#redBase)" rx="10" />
+            <rect x="0" y="0" width="360" height="360" fill="#101013" rx="10" />
+            <rect
+              x="0"
+              y="0"
+              width="360"
+              height="360"
+              fill="url(#blueBase)"
+              rx="10"
+            />
+            <rect
+              x="0"
+              y="0"
+              width="360"
+              height="360"
+              fill="url(#redBase)"
+              rx="10"
+            />
 
             {/* Subtle 12x12 architectural grid */}
             {Array.from({ length: 11 }, (_, i) => {
               const pos = (i + 1) * 30;
               return (
-                <g key={i} stroke="rgba(148,163,184,0.06)" strokeWidth="1">
+                <g key={i} stroke="rgba(255,255,255,0.045)" strokeWidth="1">
                   <line x1={pos} y1="0" x2={pos} y2="360" />
                   <line x1="0" y1={pos} x2="360" y2={pos} />
                 </g>
@@ -153,7 +167,7 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
               y1="60"
               x2="300"
               y2="300"
-              stroke="rgba(56,189,248,0.16)"
+              stroke="rgba(56,189,248,0.08)"
               strokeWidth="2"
               strokeDasharray="4 6"
             />
@@ -161,7 +175,7 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
             {/* Lane guide traces */}
             <g
               fill="none"
-              stroke="rgba(148,163,184,0.22)"
+              stroke="rgba(255,255,255,0.14)"
               strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -178,7 +192,7 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
               cy="330"
               r="36"
               fill="none"
-              stroke="rgba(59,130,246,0.35)"
+              stroke="rgba(96,165,250,0.35)"
               strokeWidth="1.5"
             />
             <circle
@@ -186,19 +200,38 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
               cy="30"
               r="36"
               fill="none"
-              stroke="rgba(239,68,68,0.35)"
+              stroke="rgba(248,113,113,0.35)"
               strokeWidth="1.5"
             />
 
             {/* Subtle landmarks */}
             <g className="rift-labels">
-              <text x="20" y="24">TOP</text>
-              <text x="180" y="184" textAnchor="middle">MID</text>
-              <text x="336" y="346" textAnchor="end">BOT</text>
-              <text x="116" y="102">BARON</text>
-              <text x="242" y="264" textAnchor="middle">DRAGON</text>
-              <text x="20" y="348" fill="rgba(96,165,250,0.65)">BLUE</text>
-              <text x="338" y="22" textAnchor="end" fill="rgba(248,113,113,0.65)">RED</text>
+              <text x="20" y="24">
+                TOP
+              </text>
+              <text x="180" y="184" textAnchor="middle">
+                MID
+              </text>
+              <text x="336" y="346" textAnchor="end">
+                BOT
+              </text>
+              <text x="116" y="102">
+                BARON
+              </text>
+              <text x="242" y="264" textAnchor="middle">
+                DRAGON
+              </text>
+              <text x="20" y="348" fill="rgba(96,165,250,0.65)">
+                BLUE
+              </text>
+              <text
+                x="338"
+                y="22"
+                textAnchor="end"
+                fill="rgba(248,113,113,0.65)"
+              >
+                RED
+              </text>
             </g>
 
             {/* Spatial kill bins (Y flipped so (0,0) = Blue base bottom-left) */}
@@ -225,7 +258,7 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
                         cx={both ? cx - 4 : cx}
                         cy={cy}
                         r={5 + (vO / maxVal) * 14}
-                        fill="#3b82f6"
+                        fill="#60a5fa"
                         fillOpacity={0.18 + (vO / maxVal) * 0.25}
                       />
                       <circle
@@ -233,7 +266,7 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
                         cy={cy}
                         r={2.8 + (vO / maxVal) * 5.2}
                         fill="#60a5fa"
-                        stroke={isSel ? "#ffffff" : "#0b1426"}
+                        stroke={isSel ? "#f4f4f6" : "#101013"}
                         strokeWidth={isSel ? 1.8 : 1}
                       />
                     </g>
@@ -244,7 +277,7 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
                         cx={both ? cx + 4 : cx}
                         cy={cy}
                         r={5 + (vE / maxVal) * 14}
-                        fill="#ef4444"
+                        fill="#f87171"
                         fillOpacity={0.18 + (vE / maxVal) * 0.25}
                       />
                       <circle
@@ -252,7 +285,7 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
                         cy={cy}
                         r={2.8 + (vE / maxVal) * 5.2}
                         fill="#f87171"
-                        stroke={isSel ? "#ffffff" : "#0b1426"}
+                        stroke={isSel ? "#f4f4f6" : "#101013"}
                         strokeWidth={isSel ? 1.8 : 1}
                       />
                     </g>
@@ -270,19 +303,19 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
             </b>
             <div className="row rift-hud-stats">
               <span className="blue">
-                ● {ours.shortName}: {activeOurs?.kills ?? 0} kills ·{" "}
-                {activeOurs?.fb ?? 0} FB
+                <span className="dot" aria-hidden="true" /> {ours.shortName}:{" "}
+                {activeOurs?.kills ?? 0} kills · {activeOurs?.fb ?? 0} FB
               </span>
               <span className="red">
-                ● {enemy.shortName}: {activeEnemy?.kills ?? 0} kills ·{" "}
-                {activeEnemy?.fb ?? 0} FB
+                <span className="dot" aria-hidden="true" /> {enemy.shortName}:{" "}
+                {activeEnemy?.kills ?? 0} kills · {activeEnemy?.fb ?? 0} FB
               </span>
             </div>
           </div>
         </div>
 
         <div className="bias-panel">
-          <h3>Lane bias &amp; river control</h3>
+          <h3>Lane Bias &amp; River Control</h3>
           {[
             { t: ours, cls: "blue" },
             { t: enemy, cls: "red" },
@@ -299,10 +332,7 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
                   </small>
                 </div>
                 <div className="bias-track">
-                  <span
-                    className="bias-fill"
-                    style={{ width: topPct + "%" }}
-                  />
+                  <span className="bias-fill" style={{ width: topPct + "%" }} />
                 </div>
                 <div className="bias-metrics">
                   <div>
