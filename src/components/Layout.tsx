@@ -23,15 +23,20 @@ export function Layout({
   gamesCount,
   tab,
   go,
+  onPrefetchScouting,
 }: {
   live: boolean;
   gamesCount?: number;
   tab: number;
   go: (n: number) => void;
+  onPrefetchScouting?: () => void;
 }) {
   const badgeLabel =
     (live ? "GRID LIVE" : "GRID DATA") +
     (gamesCount ? ` · ${gamesCount.toLocaleString("en-US")} GAMES` : "");
+  const badgeTitle = live
+    ? "Status indicator · local live GRID aggregates loaded"
+    : "Status indicator · offline GRID aggregate snapshot loaded";
   return (
     <header>
       <div className="frame row">
@@ -47,13 +52,15 @@ export function Layout({
               key={i}
               className={tab === i ? "active" : ""}
               onClick={() => go(i)}
+              onMouseEnter={i === 1 ? onPrefetchScouting : undefined}
+              onFocus={i === 1 ? onPrefetchScouting : undefined}
             >
               <Icon size={17} strokeWidth={1.5} />
               {["Draft War Room", "Macro Scouting", "Series Archive"][i]}
             </button>
           ))}
         </nav>
-        <span className="badge green">
+        <span className="badge green" title={badgeTitle}>
           <span className="dot" aria-hidden="true" /> {badgeLabel}
         </span>
       </div>

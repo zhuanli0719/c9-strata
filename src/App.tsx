@@ -1,17 +1,50 @@
-import { useState, lazy } from "react";
+import { Component, Suspense, useEffect, useState, lazy, type ReactNode } from "react";
 import { Layout } from "./components/Layout";
 import { DraftBoard } from "./components/DraftBoard";
-const ScoutingView = lazy(() =>
+const loadScouting = () =>
   import("./components/ScoutingView").then((m) => ({
     default: m.ScoutingView,
-  })),
-);
+  }));
+const ScoutingView = lazy(loadScouting);
 import { ArchiveView } from "./components/ArchiveView";
 import { fresh } from "./domain/draftEngine";
 import type { Data, Draft } from "./domain/types";
 import { decodeDraft, dossier } from "./domain/exporter";
+
+class ViewErrorBoundary extends Component<
+  { children: ReactNode; resetKey: number },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidUpdate(prevProps: { resetKey: number }) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <div className="panel scouting-loading">
+        <p>Failed to load this view.</p>
+        <button className="button primary" onClick={() => location.reload()}>
+          Reload page
+        </button>
+      </div>
+    );
+  }
+}
+
 export default function App({ data }: { data: Data }) {
   const [tab, go] = useState(0);
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      void loadScouting().catch(() => {});
+    }, 600);
+    return () => window.clearTimeout(id);
+  }, []);
   const [d, set] = useState(
     () =>
       decodeDraft(window.location.hash, data) ??
@@ -35,6 +68,7 @@ export default function App({ data }: { data: Data }) {
         go={go}
         live={data.live}
         gamesCount={data.manifest?.gamesCount}
+        onPrefetchScouting={() => void loadScouting().catch(() => {})}
       />
       <main className="frame">
         <div key={tab} className="view-stage">
@@ -53,12 +87,27 @@ export default function App({ data }: { data: Data }) {
               }}
             />
           ) : tab === 1 ? (
-            <ScoutingView
-              data={data}
-              pair={pair}
-              pick={pick}
-              openSeries={openSeries}
-            />
+            <ViewErrorBoundary resetKey={tab}>
+              <Suspense
+                fallback={
+                  <div
+                    className="panel scouting-loading"
+                    role="status"
+                    aria-label="Loading scouting charts"
+                  >
+                    <span className="spinner" aria-hidden="true" />
+                    <span>Loading scouting charts…</span>
+                  </div>
+                }
+              >
+                <ScoutingView
+                  data={data}
+                  pair={pair}
+                  pick={pick}
+                  openSeries={openSeries}
+                />
+              </Suspense>
+            </ViewErrorBoundary>
           ) : (
             <ArchiveView data={data} open={openSeries} />
           )}

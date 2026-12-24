@@ -263,6 +263,7 @@ export function DraftBoard({
         <select
           aria-label="Format"
           disabled={!editable}
+          title={editable ? "Select series format" : "Locked once draft starts"}
           value={d.format}
           onChange={(e) => set({ ...d, format: +e.target.value as 3 | 5 })}
         >
@@ -272,6 +273,11 @@ export function DraftBoard({
         <select
           aria-label="Ruleset"
           disabled={!!n || done}
+          title={
+            !!n || done
+              ? "Reset current game to change ruleset"
+              : "Select draft ruleset"
+          }
           value={d.rule}
           onChange={(e) => set({ ...d, rule: e.target.value as Rule })}
         >
@@ -279,7 +285,16 @@ export function DraftBoard({
             <option key={r}>{r}</option>
           ))}
         </select>
-        <Button variant="outline" disabled={!!n || done} onClick={swapSides}>
+        <Button
+          variant="outline"
+          disabled={!!n || done}
+          title={
+            !!n || done
+              ? "Reset current game before swapping sides"
+              : "Swap Blue and Red sides"
+          }
+          onClick={swapSides}
+        >
           <ArrowLeftRight />
           Swap Sides
         </Button>
@@ -321,6 +336,13 @@ export function DraftBoard({
               key={i}
               className={i === d.history.length && !done ? "current" : ""}
               disabled={!g && i !== d.history.length}
+              title={
+                g
+                  ? `Click to replay from G${i + 1}`
+                  : i === d.history.length && !done
+                    ? `Current live game (G${i + 1})`
+                    : `Complete G${i} to unlock G${i + 1}`
+              }
               onClick={() => {
                 if (
                   g &&
@@ -381,11 +403,23 @@ export function DraftBoard({
             <FastForward />
             Auto-Fill
           </Button>
-          <Button variant="ghost" disabled={!n} onClick={() => set(undo(d))}>
+          <Button
+            variant="ghost"
+            disabled={!n}
+            title={n ? "Undo last pick/ban (Z)" : "Make a pick or ban first"}
+            onClick={() => set(undo(d))}
+          >
             <Undo2 />
             Undo
           </Button>
-          <Button variant="ghost" disabled={!n} onClick={() => set(undo(d, 0))}>
+          <Button
+            variant="ghost"
+            disabled={!n}
+            title={
+              n ? "Clear all moves in this game" : "No moves to reset yet"
+            }
+            onClick={() => set(undo(d, 0))}
+          >
             <RotateCcw />
             Reset Game
           </Button>
@@ -643,7 +677,11 @@ export function DraftBoard({
                             className={step === x ? "current" : ""}
                             key={i}
                             disabled={!id}
-                            title={id ? "Rewind to " + x.label : x.label}
+                            title={
+                              id
+                                ? "Rewind to " + x.label
+                                : `${x.label} · pick a champion from the pool`
+                            }
                             onClick={() => set(undo(d, i))}
                           >
                             {id ? (
