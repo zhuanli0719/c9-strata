@@ -2,7 +2,7 @@
 
 Cloud9 × JetBrains · Sky's The Limit 2026 · Category 2. A static React 19 / TypeScript coaching workspace built on official GRID esports data. Combine an **interactive Summoner's Rift early-game tactical map**, **Draft Priority & Carry DNA**, and a **live 2-ply Fearless Draft War Room**—zero spreadsheet chaos, zero server required.
 
-**Live demo:** https://c9-strata.vercel.app · **Repository:** https://github.com/zhuanli0719/c9-strata
+**Live demo:** https://c9-strata.vercel.app · **Demo video:** https://youtu.be/isndsenKAjk · **Repository:** https://github.com/zhuanli0719/c9-strata
 
 ![C9 Strata — Interactive Summoner's Rift Tactical Map & Macro Scouting](docs/screenshots/02-macro-scouting.png)
 
