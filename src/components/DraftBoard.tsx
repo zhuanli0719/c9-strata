@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
+  Copy,
   Undo2,
   RotateCcw,
   GitBranch,
@@ -203,6 +204,35 @@ export function DraftBoard({
     filter("All");
     search("");
     setPinchFilter(lane);
+  }
+  async function copyHuddle() {
+    if (!huddle) return;
+    const lanes = huddle.pinchedRoles.length
+      ? huddle.pinchedRoles
+          .map(
+            (r) =>
+              `${roleShort(r.role)} · ${r.playerName} (${r.remaining.length} left)`,
+          )
+          .join(", ")
+      : "All enemy lanes deep (5+ comfort left)";
+    const actions = huddle.topBans
+      .map(
+        (b) => `${b.champion} (${b.score}${b.callout ? ` · ${b.callout}` : ""})`,
+      )
+      .join(", ");
+    const md = [
+      `**C9 Strata · G${huddle.gameNumber} 5-Min Huddle (${team(d.blueTeamId).shortName} vs ${team(d.redTeamId).shortName})**`,
+      `- **Recommended Side:** ${huddle.recommendedSide.toUpperCase()} (+${huddle.sideEdgePp} pp edge)`,
+      `- **Fearless Locks:** ${huddle.lockedCount}`,
+      `- **Enemy Pressure Lanes:** ${lanes}`,
+      `- **Opening Target Actions:** ${actions}`,
+    ].join("\n");
+    try {
+      await navigator.clipboard?.writeText(md);
+    } catch {
+      // Clipboard may be blocked in headless or non-HTTPS contexts.
+    }
+    notify({ message: "Discord Huddle copied" });
   }
   function swapSides() {
     set({ ...d, blueTeamId: d.redTeamId, redTeamId: d.blueTeamId });
@@ -512,6 +542,10 @@ export function DraftBoard({
             <span className="badge amber">
               {huddle.lockedCount} Fearless Locks
             </span>
+            <Button variant="outline" size="sm" onClick={copyHuddle}>
+              <Copy />
+              Copy Discord Huddle
+            </Button>
             <Button
               variant="outline"
               size="sm"

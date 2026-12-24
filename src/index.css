@@ -1237,6 +1237,18 @@ details article {
 .rift-hud b {
   color: var(--text);
 }
+.rift-hud-head {
+  justify-content: space-between;
+  gap: 8px;
+}
+.rift-clear {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-text);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(0, 158, 224, 0.12);
+}
 .rift-hud-stats {
   gap: 16px;
   font-weight: 600;

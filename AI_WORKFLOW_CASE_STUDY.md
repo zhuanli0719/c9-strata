@@ -1,6 +1,6 @@
 # C9 Strata · Best AI-Driven Workflow Story ($1,000 Bonus)
 
-## Two Real Data Bugs That a Green Build Missed
+## Four Real Bugs That a Green Build Missed
 
 ### Catch #1 — Silent Role-Order Corruption
 The brief called for a role-by-role Fearless warning. A sample GRID result listed five players in familiar lane order, but the event schema did not actually promise that order. Our first build compiled cleanly with zero errors—yet silently placed Vulcan in Top and Blaber in Mid. Real player names, completely wrong coaching advice.
@@ -24,6 +24,11 @@ Running an adversarial review directly inside **JetBrains Air** (`Codex · GPT-6
 
 All 4 fixes—plus keyboard shortcuts (`/`, `1–5`, `Z`, `Esc`), non-colliding attrition filters, clickable Huddle action pills, and frosted toast notifications—were implemented via local `codex exec` and locked down with 4 new regression tests.
 
+### Catch #4 — Slow-Network `<Suspense>` Full-Screen Black Screen & `de-ai-ui` Craft Pass (`5e27a99`, `badadfa`)
+While testing live on a throttled connection after shipping our **4-step `de-ai-ui` neutral-dark visual refactor** (`#0B0B0D` / `#141417` / `#1C1C21` charcoal hierarchy, border de-caging, equal 3-column charts with `45°` hatch bars and vertical gradient crosshair, `Plus Jakarta Sans` + `JetBrains Mono` with `tabular-nums`, and purified Title Case headings), clicking **`Macro Scouting`** or **`Inspect Rift Map`** flashed a full-screen `#0B0B0D` black canvas with only a tiny unstyled `<progress>` bar.
+
+Root cause: `main.tsx` wrapped the **entire `<App />`** in `<Suspense>` for the lazy-loaded `ScoutingView` chunk (`434 KB`). We fixed it by scoping `<Suspense>` strictly around `ScoutingView` inside `App.tsx`, adding a `ViewErrorBoundary` retry card, wiring idle + hover prefetch so switching feels instantaneous, adding clear `title` tooltips and `cursor: not-allowed` on locked draft buttons, and shipping 1-click **`Copy Discord Huddle`** and **`Clear zone`** UX controls.
+
 ### Final Grand-Prize Sprint (6 High-Impact Upgrades)
 A final `codex exec` pass upgraded portraits to **Riot Data Dragon `16.24.1`** (full 2026 champion coverage with eager priority loading & smooth fade-in), added **1-line explainable tactical rationale** on every recommendation, built the live **Champion Intel Hover Strip**, added URL-validated **Shareable Draft Links (`#draft=...`)**, added the **Head-to-Head Matchup History card** (`C9 vs FLY`: 9 complete series with 1-click `Replay Decider`), added a **zero-friction Quick-Start strip**, and refined the printable **Coach Sheet**. All **36/36** automated tests pass with `0` console errors and `0` horizontal overflow across `390px`, `1280×720`, and `1440×900` on Draft, Scouting, and Replay.
 
@@ -37,9 +42,9 @@ A final `codex exec` pass upgraded portraits to **Riot Data Dragon `16.24.1`** (
 
 ## Visual Proof
 
-| WebStorm 2026.3.2 · Run Tests (34/34 Passed) | WebStorm Git Log & Project History |
+| WebStorm 2026.3.2 · Split-Pane TypeScript & Run Tests (36/36 Passed) | WebStorm 2026.3.2 · Split-Pane TSX & Git Diff (`5e27a99`) |
 | --- | --- |
-| ![WebStorm 2026.3.2 + Run Tests (34/34 Passed)](docs/screenshots/05-webstorm-air-tests.png) | ![WebStorm Git History](docs/screenshots/06-webstorm-air-workspace.png) |
+| ![WebStorm 2026.3.2 + Run Tests (36/36 Passed)](docs/screenshots/05-webstorm-air-tests.png) | ![WebStorm Git History & Diff](docs/screenshots/06-webstorm-air-workspace.png) |
 
 ![Interactive Summoner's Rift Tactical Map & Macro Scouting](docs/screenshots/02-macro-scouting.png)
 

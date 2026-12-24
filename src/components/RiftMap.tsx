@@ -296,11 +296,22 @@ export function RiftMap({ ours, enemy }: { ours: Team; enemy: Team }) {
           </svg>
 
           <div className="rift-hud">
-            <b>
-              {focusBin
-                ? `${zoneLabel(focusBin.gx, focusBin.gy)} (${selected ? "selected" : "hotspot"})`
-                : "No early skirmish bins"}
-            </b>
+            <div className="row rift-hud-head">
+              <b>
+                {focusBin
+                  ? `${zoneLabel(focusBin.gx, focusBin.gy)} (${selected ? "selected" : "hotspot"})`
+                  : "No early skirmish bins"}
+              </b>
+              {selected && (
+                <button
+                  type="button"
+                  className="rift-clear"
+                  onClick={() => setSelected(null)}
+                >
+                  Clear zone
+                </button>
+              )}
+            </div>
             <div className="row rift-hud-stats">
               <span className="blue">
                 <span className="dot" aria-hidden="true" /> {ours.shortName}:{" "}
