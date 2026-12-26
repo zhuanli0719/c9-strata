@@ -1,4 +1,10 @@
-import { Archive, ChartNoAxesCombined, Swords, Layers3 } from "lucide-react";
+import {
+  Archive,
+  ChartNoAxesCombined,
+  Swords,
+  Layers3,
+  ShieldCheck,
+} from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 const variants = cva("button inline-flex items-center justify-center gap-2", {
@@ -47,7 +53,7 @@ export function Layout({
           C9 Strata
         </div>
         <nav>
-          {[Swords, ChartNoAxesCombined, Archive].map((Icon, i) => (
+          {[Swords, ChartNoAxesCombined, Archive, ShieldCheck].map((Icon, i) => (
             <button
               key={i}
               className={tab === i ? "active" : ""}
@@ -56,7 +62,12 @@ export function Layout({
               onFocus={i === 1 ? onPrefetchScouting : undefined}
             >
               <Icon size={17} strokeWidth={1.5} />
-              {["Draft War Room", "Macro Scouting", "Series Archive"][i]}
+              {[
+                "Draft War Room",
+                "Macro Scouting",
+                "Series Archive",
+                "Model & Proof",
+              ][i]}
             </button>
           ))}
         </nav>

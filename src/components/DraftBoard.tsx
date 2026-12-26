@@ -39,6 +39,7 @@ import {
   flexAlerts,
   fresh,
   locks,
+  opponentLockRead,
   other,
   over,
   pinch,
@@ -145,6 +146,7 @@ export function DraftBoard({
       [data.champions],
     ),
     enemyFlex = flexAlerts(d, data, enemySide),
+    lockRead = useMemo(() => opponentLockRead(d, data), [d, data]),
     huddle =
       showHuddle && d.history.length >= 1 && !done
         ? huddleBrief(d, data)
@@ -735,6 +737,58 @@ export function DraftBoard({
               <Radar />
               Inspect Rift Map
             </Button>
+          )}
+        </div>
+      )}
+      {lockRead && !done && (
+        <div className="panel lock-read" aria-label="Opponent pick read">
+          {icon(lockRead.championId, 28, true)}
+          <div className="lock-read-body">
+            <div className="row lock-read-head">
+              <b>Opponent Read: {lockRead.championId}</b>
+              <span
+                className={
+                  "badge " +
+                  (lockRead.verdict === "TRUE ROSTER FLEX"
+                    ? "amber"
+                    : lockRead.verdict === "POCKET PICK"
+                      ? "red"
+                      : lockRead.verdict === "META REACH"
+                        ? "blue"
+                        : "")
+                }
+              >
+                {lockRead.verdict}
+              </span>
+            </div>
+            <small>{lockRead.detail}</small>
+          </div>
+          {lockRead.counters.length > 0 && (
+            <div className="lock-read-counters">
+              {lockRead.counters.map((c) => {
+                const canApply =
+                  !!step &&
+                  step.side !== enemySide &&
+                  step.kind === "Picks" &&
+                  !blocked.has(c.championId) &&
+                  !d.moves.includes(c.championId);
+                return (
+                  <button
+                    key={c.championId}
+                    type="button"
+                    disabled={!canApply}
+                    title={
+                      canApply
+                        ? `Apply counter pick ${c.championId}`
+                        : `Historical counter vs ${lockRead.championId} (${c.wr}% WR)`
+                    }
+                    onClick={() => act(c.championId)}
+                  >
+                    Counter: {c.championId} <em>{c.wr}%</em>
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
       )}

@@ -7,6 +7,7 @@ const loadScouting = () =>
   }));
 const ScoutingView = lazy(loadScouting);
 import { ArchiveView } from "./components/ArchiveView";
+import { ProofView } from "./components/ProofView";
 import { fresh } from "./domain/draftEngine";
 import type { Data, Draft } from "./domain/types";
 import { decodeDraft, dossier } from "./domain/exporter";
@@ -108,8 +109,10 @@ export default function App({ data }: { data: Data }) {
                 />
               </Suspense>
             </ViewErrorBoundary>
-          ) : (
+          ) : tab === 2 ? (
             <ArchiveView data={data} open={openSeries} />
+          ) : (
+            <ProofView data={data} openSeries={openSeries} />
           )}
         </div>
       </main>

@@ -213,3 +213,79 @@ export function brief(ours: Team, enemy: Team, data: Data) {
     })(),
   ];
 }
+
+export type SelfScoutTell = {
+  tag: string;
+  headline: string;
+  detail: string;
+  sample: string;
+};
+
+export function selfScout(t: Team, data: Data): SelfScoutTell[] {
+  const bWr = rate(t, "blue");
+  const rWr = rate(t, "red");
+  const delta = bWr - rWr;
+  const sideHeadline =
+    delta >= 8
+      ? `Blue-side reliant (+${delta} pp)`
+      : delta <= -8
+        ? `Red-side comfort (+${Math.abs(delta)} pp)`
+        : `Balanced side split (${Math.abs(delta)} pp gap)`;
+  const fp1 = t.draftPriority?.firstPicks[0];
+  const r5 = t.draftPriority?.lastPicks[0];
+  const priorityHeadline = fp1
+    ? `FP1 telegraph: ${fp1.champ}`
+    : "No dominant FP1 habit";
+  const priorityDetail = [
+    fp1 ? `First-picked ${fp1.count}×` : "Spread across multiple openers",
+    r5 ? `R5 counter anchor: ${r5.champ} (${r5.count}×)` : "No locked R5 anchor",
+  ].join(" · ");
+  const prioritySample = `n=${(fp1?.count ?? 0) + (r5?.count ?? 0)} slot picks`;
+
+  const rows = depth(t, data).sort(
+    (a, b) => a.comfort - b.comfort || a.pool.length - b.pool.length,
+  );
+  const weak = rows[0];
+  const bias = t.sideBias;
+  const pathHeadline = !bias
+    ? "No plate/scuttle bias tracked"
+    : bias.topsidePct >= 52
+      ? `Opponents expect Topside (${bias.topsidePct}%)`
+      : bias.topsidePct <= 48
+        ? `Opponents expect Botside (${100 - bias.topsidePct}%)`
+        : `Even split (${bias.topsidePct}% top)`;
+  const pathDetail = bias
+    ? `Plates T ${bias.topPlates.toFixed(1)} / M ${bias.midPlates.toFixed(1)} / B ${bias.botPlates.toFixed(1)} · Scuttles T ${bias.topScuttlePct}% / B ${bias.botScuttlePct}%`
+    : "Early turret-plate & river-scuttle telemetry unavailable.";
+
+  return [
+    {
+      tag: "Side Tell",
+      headline: sideHeadline,
+      detail: `Blue ${t.blueWins}–${t.blueGames - t.blueWins} (${bWr}%) vs Red ${t.redWins}–${t.redGames - t.redWins} (${rWr}%)`,
+      sample: `n=${t.games}g`,
+    },
+    {
+      tag: "Draft Priority",
+      headline: priorityHeadline,
+      detail: priorityDetail,
+      sample: prioritySample,
+    },
+    {
+      tag: "Pinch Risk",
+      headline: weak
+        ? `${weak.role} is thinnest (${weak.comfort} comfort ≥3g)`
+        : "Insufficient roster data",
+      detail: weak
+        ? `${weak.name} holds ${weak.pool.length} total champions played — prime target in Fearless G3–5.`
+        : "Load a team with full starter telemetry.",
+      sample: weak ? `n=${weak.pool.reduce((s, c) => s + c.games, 0)}g` : "n=0g",
+    },
+    {
+      tag: "Pathing Tell",
+      headline: pathHeadline,
+      detail: pathDetail,
+      sample: `n=${t.games}g`,
+    },
+  ];
+}

@@ -42,9 +42,9 @@ A final `codex exec` pass upgraded portraits to **Riot Data Dragon `16.24.1`** (
 
 ## Visual Proof
 
-| WebStorm 2026.3.2 · Split-Pane TypeScript & Run Tests (36/36 Passed) | WebStorm 2026.3.2 · Split-Pane TSX & Git Diff (`5e27a99`) |
+| WebStorm 2026.3.2 · JetBrains Air (OpenAI Codex) + `Code Review` Diff & Live Tests (41/41 Passed) | WebStorm 2026.3.2 · JetBrains Air (OpenAI Codex) + TSX + `Code Review` Diff & Git Log (`2fb1513`) |
 | --- | --- |
-| ![WebStorm 2026.3.2 + Run Tests (36/36 Passed)](docs/screenshots/05-webstorm-air-tests.png) | ![WebStorm Git History & Diff](docs/screenshots/06-webstorm-air-workspace.png) |
+| ![WebStorm 2026.3.2 + JetBrains Air Codex + Run Tests (41/41 Passed)](docs/screenshots/05-webstorm-air-tests.png) | ![WebStorm 2026.3.2 + JetBrains Air Codex + Git Log](docs/screenshots/06-webstorm-air-workspace.png) |
 
 ![Interactive Summoner's Rift Tactical Map & Macro Scouting](docs/screenshots/02-macro-scouting.png)
 
@@ -60,7 +60,7 @@ A final `codex exec` pass upgraded portraits to **Riot Data Dragon `16.24.1`** (
 - **Repository:** https://github.com/zhuanli0719/c9-strata (`main`, `BAD_TRACKED_COUNT=0`)
 - **Full local GRID ETL:** Node 24.22.1 · 745 series · 1,738 games · 45 teams · 156 champions · `363 MiB` peak RSS
 - **Committed offline snapshot:** 16 organizations · 182 series · 540 games (`teams.json` 109.5 KB)
-- **Automated tests:** Vitest **4/4 files, 39/39 tests passing** (`draftEngine`, `scouting`, `recommender`, `etlParser`)
+- **Automated tests:** Vitest **4/4 files, 41/41 tests passing** (`draftEngine`, `scouting`, `recommender`, `etlParser`)
 - **Chronological backtest (`npm run backtest`):** `15,570/15,570` Fearless locks enforced (`0` repeats across `568` multi-game series); `2026+` hold-out (`400` games / `8,000` steps) hits **`36.71%`** Phase-1 Pick Top-5 (`+7.13 pp` vs. baseline) and **`26.07%`** overall (`+5.22 pp`) at **`0.685 ms`** median latency
 - **Production build & CI:** `tsc --noEmit && vite build` — 0 errors, 0 chunk warnings · GitHub Actions + token-gated **JetBrains Qodana** (`qodana.yaml`, `.github/workflows/ci.yml`)
 - **IDE & toolchain:** WebStorm 2026.3.2 + **JetBrains Air** (Codex `GPT-6.3-Astra`) with `.idea/runConfigurations/*.xml`, plus Playwright + Microsoft Edge for end-to-end smoke checks and 1440p visual verification

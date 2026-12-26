@@ -9,6 +9,7 @@ import {
   type Game,
   type Series,
 } from "./types";
+import { pct } from "./scouting";
 export const sequence = ["BRBRBR", "BRRBBR", "RBRB", "RBBR"].flatMap((row, i) =>
   [...row].map((s, j) => ({
     side: (s === "B" ? "blue" : "red") as Side,
@@ -413,6 +414,109 @@ export function draftMomentum(
       delta,
     };
   });
+}
+export type OpponentLockRead = {
+  championId: string;
+  verdict: "TRUE ROSTER FLEX" | "POCKET PICK" | "SINGLE-ROLE" | "META REACH";
+  detail: string;
+  players: { name: string; role: Role; games: number; wr: number }[];
+  counters: { championId: string; wr: number }[];
+};
+export function opponentLockRead(
+  d: Draft,
+  data: Data,
+): OpponentLockRead | null {
+  const enemySide: Side = d.blueTeamId === d.ourTeamId ? "red" : "blue";
+  const ourSide: Side = other(enemySide);
+  const enemyPicks = selected(d, enemySide, "Picks");
+  if (!enemyPicks.length) return null;
+  const championId = enemyPicks[enemyPicks.length - 1];
+  const players = data.players
+    .filter((p) => p.teamId === d[`${enemySide}TeamId`])
+    .flatMap((p) =>
+      p.championPool
+        .filter((entry) => entry.championId === championId && entry.games > 0)
+        .map((entry) => ({
+          name: p.name,
+          role: p.role,
+          games: entry.games,
+          wr: pct(entry.wins, entry.games),
+        })),
+    )
+    .sort((a, b) => b.games - a.games || b.wr - a.wr);
+  const verdict: OpponentLockRead["verdict"] =
+    players.length >= 2
+      ? "TRUE ROSTER FLEX"
+      : players.length === 1 && players[0].games >= 3
+        ? "POCKET PICK"
+        : players.length === 1
+          ? "SINGLE-ROLE"
+          : "META REACH";
+  const detail =
+    players.length >= 2
+      ? `Played by ${players
+          .slice(0, 3)
+          .map((p) => `${p.name} (${p.role}, ${p.games}g)`)
+          .join(" & ")}`
+      : players.length === 1
+        ? `${players[0].name} (${players[0].role}) · ${players[0].games}g (${players[0].wr}% WR)`
+        : `0 recorded GRID games on active ${enemySide} starters`;
+  const ourLocks = locks(d, ourSide);
+  const counters = data.champions
+    .filter(
+      (c) =>
+        !ourLocks.has(c.id) &&
+        !d.moves.includes(c.id) &&
+        (c.counters[championId] ?? 0) >= 52,
+    )
+    .sort(
+      (a, b) =>
+        (b.counters[championId] ?? 0) - (a.counters[championId] ?? 0) ||
+        b.games + b.bans - (a.games + a.bans),
+    )
+    .slice(0, 2)
+    .map((c) => ({ championId: c.id, wr: c.counters[championId] }));
+  return { championId, verdict, detail, players, counters };
+}
+export function auditFearlessCorpus(data: Data) {
+  const champSet = new Set(data.champions.map((c) => c.id));
+  let multiGameSeries = 0;
+  let totalGames = 0;
+  let crossGameRepeats = 0;
+  let priorLockChecks = 0;
+  let blockedChecks = 0;
+  for (const s of data.series_index) {
+    if (s.games.length < 2) continue;
+    multiGameSeries++;
+    const seen = new Set<string>();
+    for (let gi = 0; gi < s.games.length; gi++) {
+      const g = s.games[gi];
+      totalGames++;
+      if (gi > 0) {
+        const d: Draft = { ...branch(s, gi), rule: "Hard Fearless" };
+        const locked = locks(d, "blue");
+        for (const p of seen) {
+          if (!champSet.has(p)) continue;
+          priorLockChecks++;
+          if (locked.has(p)) blockedChecks++;
+        }
+        for (const p of [...g.bluePicks, ...g.redPicks]) {
+          if (seen.has(p)) crossGameRepeats++;
+        }
+      }
+      for (const p of [...g.bluePicks, ...g.redPicks]) seen.add(p);
+    }
+  }
+  return {
+    multiGameSeries,
+    totalGames,
+    crossGameRepeats,
+    priorLockChecks,
+    blockedChecks,
+    verifiedPct: priorLockChecks
+      ? ((100 * blockedChecks) / priorLockChecks).toFixed(2) + "%"
+      : "100.00%",
+  };
 }
 export function pinch(d: Draft, players: Player[], s: Side = "red") {
   const blocked = new Set([...locks(d, s), ...d.moves]);

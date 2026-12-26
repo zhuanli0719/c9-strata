@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   RadarChart,
   Radar,
@@ -24,6 +25,7 @@ import {
   rate,
   formatGold,
   pct,
+  selfScout,
 } from "../domain/scouting";
 import { sides, type Team, type Data, type Draft } from "../domain/types";
 import { branch } from "../domain/draftEngine";
@@ -80,7 +82,9 @@ export function ScoutingView({
 }) {
   const teams = pair.map((id) => data.teams.find((t) => t.id === id)!);
   const [a, b] = teams;
+  const [showSelfScout, setShowSelfScout] = useState(false);
   const h2h = headToHead(a, b, data);
+  const selfTells = showSelfScout ? selfScout(a, data) : [];
 
   const values = (label: string, fn: (t: Team) => number) => ({
     label,
@@ -136,7 +140,35 @@ export function ScoutingView({
         <button aria-label="Swap teams" onClick={() => pick([b.id, a.id])}>
           <ArrowLeftRight />
         </button>
+        <Button
+          size="sm"
+          variant={showSelfScout ? "default" : "outline"}
+          aria-pressed={showSelfScout}
+          onClick={() => setShowSelfScout((v) => !v)}
+        >
+          Self-Scout ({a.shortName})
+        </Button>
       </div>
+      {showSelfScout && (
+        <section className="panel self-scout-panel" aria-label="Self-scout report">
+          <div className="row self-scout-head">
+            <b>Opponent View on {a.name}</b>
+            <span className="sample-tag">Non-mutating · n={a.games}g</span>
+          </div>
+          <div className="self-scout-grid">
+            {selfTells.map((tell) => (
+              <article key={tell.tag} className="self-scout-card">
+                <div className="row self-scout-card-head">
+                  <small>{tell.tag}</small>
+                  <span className="sample-tag">{tell.sample}</span>
+                </div>
+                <strong>{tell.headline}</strong>
+                <span>{tell.detail}</span>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="kpis">
         {teams.map((t, i) => {
           const m = metrics(t, data);

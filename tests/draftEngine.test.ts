@@ -2,12 +2,14 @@ import { expect, it } from "vitest";
 import {
   apply,
   attrition,
+  auditFearlessCorpus,
   branch,
   compMatchup,
   compProfile,
   complete,
   flexAlerts,
   locks,
+  opponentLockRead,
   over,
   pinch,
   planConflicts,
@@ -231,4 +233,19 @@ it("computes incremental draftMomentum steps and deltas", () => {
   expect(m[7].blueScore).toBeGreaterThanOrEqual(35);
   expect(m[7].blueScore).toBeLessThanOrEqual(65);
   expect(m[7].delta).toBe(m[7].blueScore - m[6].blueScore);
+});
+it("reads latest opponent pick and audits Fearless corpus invariant", () => {
+  expect(opponentLockRead(start, data)).toBeNull();
+  const d = undo(full, 8);
+  const read = opponentLockRead(d, data);
+  expect(read).not.toBeNull();
+  expect(read!.championId).toBe(full.moves[7]);
+  expect(["TRUE ROSTER FLEX", "POCKET PICK", "SINGLE-ROLE", "META REACH"]).toContain(
+    read!.verdict,
+  );
+  const audit = auditFearlessCorpus(data);
+  expect(audit.multiGameSeries).toBeGreaterThanOrEqual(24);
+  expect(audit.crossGameRepeats).toBe(0);
+  expect(audit.blockedChecks).toBe(audit.priorLockChecks);
+  expect(audit.verifiedPct).toBe("100.00%");
 });

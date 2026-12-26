@@ -3,7 +3,7 @@
 Cloud9 × JetBrains · Sky's The Limit 2026 · Category 2. A static React 19 / TypeScript coaching workspace built on official GRID esports data. Combine an **interactive Summoner's Rift early-game tactical map**, **Draft Priority & Carry DNA**, and a **live 2-ply Fearless Draft War Room**—zero spreadsheet chaos, zero server required.
 
 [![CI & JetBrains Qodana](https://github.com/zhuanli0719/c9-strata/actions/workflows/ci.yml/badge.svg)](https://github.com/zhuanli0719/c9-strata/actions/workflows/ci.yml)
-![Vitest](https://img.shields.io/badge/Tests-39%2F39%20Vitest-059669?style=flat-square)
+![Vitest](https://img.shields.io/badge/Tests-41%2F41%20Vitest-059669?style=flat-square)
 ![Fearless Invariant](https://img.shields.io/badge/Hard%20Fearless-15%2C570%2F15%2C570%20blocked-1D4ED8?style=flat-square)
 ![Pick Top-5](https://img.shields.io/badge/2026%20P1%20Pick%20Top--5-36.71%25%20(+7.13pp)-059669?style=flat-square)
 
@@ -14,16 +14,18 @@ Cloud9 × JetBrains · Sky's The Limit 2026 · Category 2. A static React 19 / T
 ## What Makes C9 Strata Stand Out
 
 1. **Interactive Summoner's Rift Early-Game Tactical Map (`<15m` GRID Coordinates):** Aggregates official GRID kill & First Blood positions into a 12×12 tactical grid (`Blue base` bottom-left, `Red base` top-right). Toggle `Compare` / team solo views and `All <15m` / `First Bloods`, hover or click any zone for exact skirmish counts (with a 1-click **`Clear zone`** reset), and read **Topside vs. Botside bias** derived from turret plates and river scuttle control.
-2. **Pro-Grade Scouting KPIs, Head-to-Head History & Carry DNA:** Tracks **`GD@15`**, **`Baron PP`**, **`Vis/min`**, explicit **`n=` sample-size badges** (with `Low sample` flags below 15 games), **Head-to-Head Matchup Record** (e.g., 9 complete C9 vs. FLY series with 1-click `Replay Decider`), **`FP1 First Picks`**, **`P1 Bans`**, **`R5 Last Counters`**, and per-player **`GOLD%` / `KP%` / `TOT DMG%*` / `Vis/m`** with per-champion game counts and automatic `CARRY` identification across Top/Mid/Bot.
-3. **One-Click Real LCS G5 Silver Scrapes + 5-Min Between-Game Huddle + Bo5 Series Blueprint:** Click `C9 vs FLY G5 (2–2)` (or the zero-friction quick-start strip) to load the real May 23, 2026 LCS Split 2 Playoffs Game 5 (`seriesId 2953533`) with all 40 champions locked. The **Between-Game 5-Min Huddle** card summarizes recommended side edge, the 2 most-pinched enemy roles (click to isolate), clickable opening target actions, and 1-click **`Copy Discord Huddle`** Markdown export for coaching staff. Reserve future champions per game in the **Series Blueprint (G1–G5)** strip with live **`BURNED` / `USED NOW` / `DUP`** conflict alerts persisted inside shareable `#draft=` links and Markdown exports.
+2. **Pro-Grade Scouting KPIs, Self-Scout, Head-to-Head History & Carry DNA:** Tracks **`GD@15`**, **`Baron PP`**, **`Vis/min`**, explicit **`n=` sample-size badges** (with `Low sample` flags below 15 games), non-mutating **`Self-Scout`** toggle (side tell, FP1/R5 telegraph, thinnest pinch lane, early pathing bias), **Head-to-Head Matchup Record** (e.g., 9 complete C9 vs. FLY series with 1-click `Replay Decider`), **`FP1 First Picks`**, **`P1 Bans`**, **`R5 Last Counters`**, and per-player **`GOLD%` / `KP%` / `TOT DMG%*` / `Vis/m`** with per-champion game counts and automatic `CARRY` identification across Top/Mid/Bot.
+3. **One-Click Real LCS G5 Silver Scrapes + Opponent Lock-In Read + 5-Min Between-Game Huddle + Bo5 Series Blueprint:** Click `C9 vs FLY G5 (2–2)` (or the zero-friction quick-start strip) to load the real May 23, 2026 LCS Split 2 Playoffs Game 5 (`seriesId 2953533`) with all 40 champions locked. Every enemy lock triggers the live **`Opponent Read`** strip (`TRUE ROSTER FLEX` / `POCKET PICK` / `SINGLE-ROLE` / `META REACH`) with 1-click open counter buttons. The **Between-Game 5-Min Huddle** card summarizes recommended side edge, the 2 most-pinched enemy roles (click to isolate), clickable opening target actions, and 1-click **`Copy Discord Huddle`** Markdown export for coaching staff. Reserve future champions per game in the **Series Blueprint (G1–G5)** strip with live **`BURNED` / `USED NOW` / `DUP`** conflict alerts persisted inside shareable `#draft=` links and Markdown exports.
 4. **Explainable 2-Ply AI, 20-Step Draft Momentum & Shareable Links:** Every top-5 recommendation pairs `FP1`/`R5` priority signals with a **1-line tactical rationale** (synergy/counter WR, comfort pinch, or comp fill) and 2-ply opponent lookahead. Track step-by-step advantage swings via the inline **Draft Momentum Sparkline** inside the matchup meter. Hover any champion for live **P/B presence, side WR, FP1/R5 counts, and roster mastery**. Copy a **Share Link (`#draft=...`)** to reload the exact 40-lock board, moves, blueprint, and coach notes on any device—wrapped in a neutral-dark **`de-ai-ui`** craft system (`Plus Jakarta Sans` + `JetBrains Mono`, `tabular-nums`, equal 3-column charts, `45°` hatch bars), **Data Dragon `16.24.1`** portraits, slow-network `<Suspense>` + `ViewErrorBoundary` resilience with idle/hover prefetch, keyboard shortcuts (`/`, `1–5`, `Z`, `Esc`), toast feedback, and executive print layout.
-5. **Series Archive with `GD@15` & Strongside Badges:** Every historical game displays exact `GD@15` lead and `Top`/`Bot Strongside` tags alongside one-click `Branch into Fearless Simulator`.
+5. **Series Archive & In-App `Model & Proof` Verification Tab:** Every historical game displays exact `GD@15` lead and `Top`/`Bot Strongside` tags alongside one-click `Branch into Fearless Simulator`. The dedicated **`Model & Proof`** tab computes the live Hard Fearless invariant directly on the loaded dataset alongside the verified `2026+` hold-out backtest table, 4 real bugs caught, and legal attribution.
 
 | Fearless Draft War Room (G5 · 40 Locks · Huddle · Matchup Meter) | Series Archive (`GD@15` & Strongside) |
 | --- | --- |
 | ![Fearless Draft War Room](docs/screenshots/01-fearless-war-room-g5.png) | ![Series Archive](docs/screenshots/03-series-archive.png) |
 
 ![Draft Priority DNA & Role Pool Carry Table](docs/screenshots/04-draft-priority-and-carry.png)
+
+![Model & Proof — Live Fearless Invariant & 2026+ Hold-Out Backtest](docs/screenshots/07-model-proof.png)
 
 ## JetBrains Tools & Verification Proof
 
@@ -38,9 +40,9 @@ On the full local GRID corpus (**1,738 games / 745 series**, `2026-01-17 → 202
 - **Phase-1 Ban Set Top-5 Hit:** `49.75%` vs. baseline `49.83%` *(rule-based recommender targets synergy/comfort pinches rather than supervised ban-sheet fitting)*
 - **Fearless G3–5 Step Top-5 Hit:** `24.38%` (`1,780` steps) · **Median step latency:** **`0.685 ms`**
 
-| WebStorm 2026.3.2 · Split-Pane TypeScript & Run Tests (36/36 Passed) | WebStorm 2026.3.2 · Split-Pane TSX & Git Diff (`5e27a99`) |
+| WebStorm 2026.3.2 · JetBrains Air (OpenAI Codex) + `Code Review` Diff & Live Tests (41/41 Passed) | WebStorm 2026.3.2 · JetBrains Air (OpenAI Codex) + TSX + `Code Review` Diff & Git Log (`2fb1513`) |
 | --- | --- |
-| ![WebStorm 2026.3.2 + Run Tests (36/36 Passed)](docs/screenshots/05-webstorm-air-tests.png) | ![WebStorm Git History & Diff](docs/screenshots/06-webstorm-air-workspace.png) |
+| ![WebStorm 2026.3.2 + JetBrains Air Codex + Run Tests (41/41 Passed)](docs/screenshots/05-webstorm-air-tests.png) | ![WebStorm 2026.3.2 + JetBrains Air Codex + Git Log](docs/screenshots/06-webstorm-air-workspace.png) |
 
 See [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md) for the full AI-assisted engineering story and all 4 rounds of real bugs caught.
 

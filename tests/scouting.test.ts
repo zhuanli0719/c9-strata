@@ -7,6 +7,7 @@ import {
   rate,
   depth,
   formatGold,
+  selfScout,
   zoneLabel,
 } from "../src/domain/scouting";
 import { apply, locks, showcaseSeries } from "../src/domain/draftEngine";
@@ -131,5 +132,14 @@ it("ships deep GRID telemetry on teams and Cloud9 starters", () => {
     expect(p.avgDmgPct).toBeGreaterThan(0);
     expect(p.avgGoldPct).toBeGreaterThan(0);
     expect(p.avgKpPct).toBeGreaterThan(0);
+  }
+});
+it("produces four opponent-perspective self-scout tells with sample sizes", () => {
+  const tells = selfScout(t, data);
+  expect(tells).toHaveLength(4);
+  for (const tell of tells) {
+    expect(tell.tag.length).toBeGreaterThan(0);
+    expect(tell.headline.length).toBeGreaterThan(0);
+    expect(tell.sample).toMatch(/^n=/);
   }
 });
