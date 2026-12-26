@@ -1649,3 +1649,167 @@ textarea,
     padding-inline: 6px;
   }
 }
+
+.momentum-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  min-width: 0;
+}
+.momentum-label {
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.momentum-spark {
+  flex: 1;
+  min-width: 72px;
+  height: 26px;
+  display: block;
+}
+.momentum-delta {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.blueprint-strip {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+.blueprint-head {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.blueprint-head > b {
+  font-size: 12px;
+  color: var(--text);
+}
+.blueprint-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.blueprint-add select {
+  height: 30px;
+  font-size: 11px;
+  padding: 0 8px;
+  max-width: 170px;
+}
+.blueprint-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.blueprint-slot {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: var(--card, #141417);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+.blueprint-slot > small {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.blueprint-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.blueprint-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
+  background: var(--hover);
+  color: var(--text);
+  border-radius: 6px;
+  border: 1px solid transparent;
+  max-width: 100%;
+}
+.blueprint-chip-conflict {
+  background: var(--amber-tint);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: var(--amber);
+}
+.blueprint-conflict {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.25px;
+  padding: 1px 4px;
+  background: var(--red-tint);
+  color: var(--red);
+  border-radius: 4px;
+}
+.blueprint-chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  background: transparent;
+}
+.blueprint-chip button:hover {
+  color: var(--text);
+}
+.kpi-team-title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sample-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--well);
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.sample-tag.warn {
+  color: var(--amber);
+  background: var(--amber-tint);
+}
+.chip-n {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+@media (max-width: 520px) {
+  .blueprint-add {
+    margin-left: 0;
+    width: 100%;
+  }
+  .blueprint-add select {
+    flex: 1;
+    min-width: 0;
+  }
+  .momentum-row {
+    gap: 6px;
+  }
+}

@@ -1,5 +1,12 @@
-import type { Data, Draft } from "./types";
-import { apply, over, sequence, locks, compProfile } from "./draftEngine";
+import type { Data, Draft, SeriesPlan } from "./types";
+import {
+  apply,
+  over,
+  sequence,
+  locks,
+  compProfile,
+  planConflicts,
+} from "./draftEngine";
 import { brief, formatGold } from "./scouting";
 function base64Url(binary: string) {
   return btoa(binary)
@@ -9,7 +16,13 @@ function base64Url(binary: string) {
 }
 
 export function encodeDraft(d: Draft): string {
-  const json = JSON.stringify({
+  const cleanPlan: Record<string, string[]> = {};
+  if (d.plan) {
+    for (const [k, v] of Object.entries(d.plan)) {
+      if (v && v.length > 0) cleanPlan[k] = v;
+    }
+  }
+  const payload: Record<string, unknown> = {
     b: d.blueTeamId,
     r: d.redTeamId,
     o: d.ourTeamId,
@@ -26,7 +39,9 @@ export function encodeDraft(d: Draft): string {
       g.blueBans,
       g.redBans,
     ]),
-  });
+  };
+  if (Object.keys(cleanPlan).length > 0) payload.p = cleanPlan;
+  const json = JSON.stringify(payload);
   const binary = Array.from(new TextEncoder().encode(json), (x) =>
     String.fromCharCode(x),
   ).join("");
@@ -45,7 +60,7 @@ export function decodeDraft(hash: string, data: Data): Draft | null {
     );
     if (!value || typeof value !== "object" || Array.isArray(value))
       return null;
-    const { b, r, o, f, u, m, n, h } = value as Record<string, unknown>;
+    const { b, r, o, f, u, m, n, h, p } = value as Record<string, unknown>;
     const team = (id: unknown): id is string =>
       data.teams.some((t) => t.id === id);
     const ids = new Set(data.champions.map((c) => c.id));
@@ -65,6 +80,17 @@ export function decodeDraft(hash: string, data: Data): Draft | null {
       h.length > f
     )
       return null;
+    let parsedPlan: SeriesPlan | undefined;
+    if (p !== undefined) {
+      if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+      parsedPlan = {};
+      for (const [k, v] of Object.entries(p as Record<string, unknown>)) {
+        if (!/^[1-5]$/.test(k) || Number(k) > f || !valid(v)) return null;
+        const unique = [...new Set(v)];
+        if (unique.length > 0) parsedPlan[Number(k)] = unique;
+      }
+      if (!Object.keys(parsedPlan).length) parsedPlan = undefined;
+    }
     let draft: Draft = {
       blueTeamId: b,
       redTeamId: r,
@@ -74,6 +100,7 @@ export function decodeDraft(hash: string, data: Data): Draft | null {
       moves: [],
       history: [],
       note: n,
+      ...(parsedPlan ? { plan: parsedPlan } : {}),
     };
     const five = (list: unknown): list is string[] =>
       valid(list) && list.length === 5;
@@ -175,6 +202,20 @@ export function dossier(d: Draft, data: Data) {
       ? brief(blue, red, data)
       : brief(red, blue, data)
     ).map((b) => "- " + b),
+    ...(d.plan &&
+    Object.values(d.plan).some((list) => list && list.length > 0)
+      ? [
+          "## Series Blueprint",
+          ...Object.entries(d.plan)
+            .map(([g, list]) => [Number(g), list ?? []] as const)
+            .filter(([, list]) => list.length > 0)
+            .sort((a, b) => a[0] - b[0])
+            .map(([g, list]) => `- G${g}: ${list.join(", ")}`),
+          ...planConflicts(d).map(
+            (c) => `- CONFLICT G${c.gameNumber} ${c.championId}: ${c.detail}`,
+          ),
+        ]
+      : []),
     "## Notes",
     d.note,
   ].join("\n\n");

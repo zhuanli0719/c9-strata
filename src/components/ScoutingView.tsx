@@ -142,7 +142,13 @@ export function ScoutingView({
           const m = metrics(t, data);
           return (
             <section key={i} className={"panel " + sides[i]}>
-              <b>{t.name}</b>
+              <b className="kpi-team-title">
+                {t.name}
+                <span className="sample-tag">n={t.games}g</span>
+                {t.games < 15 && (
+                  <span className="sample-tag warn">Low sample</span>
+                )}
+              </b>
               {[
                 ["Series WR", m.count ? m.series + "%" : "—"],
                 ["GD@15", formatGold(t.avgGoldDiff15 ?? 0)],
@@ -163,7 +169,10 @@ export function ScoutingView({
       <section className="panel h2h-panel" aria-label="Head-to-head history">
         <div className="h2h-stats">
           <div>
-            <small>Series H2H</small>
+            <small>
+              Series H2H{" "}
+              <span className="sample-tag">({h2h.seriesCount} series)</span>
+            </small>
             <strong>
               <span className="blue">
                 {a.shortName} {h2h.ourSeriesWins}
@@ -443,7 +452,8 @@ export function ScoutingView({
                             )!}
                             size={25}
                           />
-                          {c.championId} {pct(c.wins, c.games)}%
+                          {c.championId} {pct(c.wins, c.games)}%{" "}
+                          <span className="chip-n">· {c.games}g</span>
                         </span>
                       ))}
                     </div>

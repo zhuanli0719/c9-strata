@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
+    "backtest": "node scripts/backtest-model.mjs",
     "etl": "node scripts/build-grid-aggregates.mjs"
   },
   "dependencies": {

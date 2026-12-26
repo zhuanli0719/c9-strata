@@ -10,10 +10,13 @@ import {
   locks,
   over,
   pinch,
+  planConflicts,
+  draftMomentum,
   sequence,
   showcaseSeries,
   undo,
 } from "../src/domain/draftEngine";
+import { encodeDraft, decodeDraft, dossier } from "../src/domain/exporter";
 import { start, full, next, data } from "./fixture";
 it("follows all four exact pro phases", () => {
   expect(sequence.map((s) => s.label).join(" ")).toBe(
@@ -178,4 +181,54 @@ it("mirrors macro scores at ±125 gold", () => {
   const blueVsRed = compMatchup(d, { ...data, teams })!;
   const redVsBlue = compMatchup(reversed, { ...data, teams })!;
   expect(blueVsRed.blueScore).toBe(redVsBlue.redScore);
+});
+it("detects BURNED, ACTIVE, and DUPLICATE conflicts in series plans", () => {
+  const burnedChamp = next.history[0].bluePicks[0];
+  const activeChamp = data.champions.find(
+    (c) => !locks(next, "blue").has(c.id),
+  )!.id;
+  const dupChamp = data.champions.find(
+    (c) => !locks(next, "blue").has(c.id) && c.id !== activeChamp,
+  )!.id;
+  const d = {
+    ...apply(next, activeChamp),
+    plan: {
+      2: [burnedChamp, dupChamp],
+      3: [activeChamp, dupChamp],
+    },
+  };
+  const conflicts = planConflicts(d);
+  expect(
+    conflicts.some(
+      (c) => c.gameNumber === 2 && c.championId === burnedChamp && c.kind === "BURNED",
+    ),
+  ).toBe(true);
+  expect(
+    conflicts.some(
+      (c) => c.gameNumber === 3 && c.championId === activeChamp && c.kind === "ACTIVE",
+    ),
+  ).toBe(true);
+  expect(
+    conflicts.filter((c) => c.championId === dupChamp && c.kind === "DUPLICATE"),
+  ).toHaveLength(2);
+  expect(planConflicts({ ...d, rule: "Standard" })).toEqual([]);
+});
+it("round-trips series plan in encodeDraft/decodeDraft and appends dossier section", () => {
+  const champ = data.champions.find((c) => !locks(next, "blue").has(c.id))!.id;
+  const plainHash = encodeDraft(next);
+  expect(decodeDraft(plainHash, data)?.plan).toBeUndefined();
+  const withPlan = { ...next, plan: { 3: [champ] } };
+  const hash = encodeDraft(withPlan);
+  const decoded = decodeDraft(hash, data);
+  expect(decoded?.plan).toEqual({ 3: [champ] });
+  expect(dossier(withPlan, data)).toContain("## Series Blueprint");
+});
+it("computes incremental draftMomentum steps and deltas", () => {
+  const d = undo(full, 8);
+  const m = draftMomentum(d, data);
+  expect(m).toHaveLength(8);
+  expect(m[0]).toMatchObject({ step: 1, label: "B1", delta: 0, blueScore: 50 });
+  expect(m[7].blueScore).toBeGreaterThanOrEqual(35);
+  expect(m[7].blueScore).toBeLessThanOrEqual(65);
+  expect(m[7].delta).toBe(m[7].blueScore - m[6].blueScore);
 });

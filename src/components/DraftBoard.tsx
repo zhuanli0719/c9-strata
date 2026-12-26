@@ -35,12 +35,14 @@ import {
   compMatchup,
   compProfile,
   complete,
+  draftMomentum,
   flexAlerts,
   fresh,
   locks,
   other,
   over,
   pinch,
+  planConflicts,
   sequence,
   showcaseSeries,
   undo,
@@ -109,7 +111,11 @@ export function DraftBoard({
     [role, filter] = useState("All"),
     [pinchFilter, setPinchFilter] = useState<Role | null>(null),
     [showHuddle, setShowHuddle] = useState(false),
-    [winner, choose] = useState<Side>("blue");
+    [winner, choose] = useState<Side>("blue"),
+    [planGame, setPlanGame] = useState<number>(() =>
+      Math.min(d.format, d.history.length + 2),
+    ),
+    [planChamp, setPlanChamp] = useState<string>("");
   const key = "strata:v1:" + data.live;
   const [branches, save] = useState<Draft[]>(() => {
     try {
@@ -132,6 +138,12 @@ export function DraftBoard({
       : undefined,
     showcase = showcaseSeries(data),
     matchup = compMatchup(d, data),
+    momentum = useMemo(() => draftMomentum(d, data), [d, data]),
+    conflicts = useMemo(() => planConflicts(d), [d]),
+    sortedChamps = useMemo(
+      () => [...data.champions].sort((a, b) => a.name.localeCompare(b.name)),
+      [data.champions],
+    ),
     enemyFlex = flexAlerts(d, data, enemySide),
     huddle =
       showHuddle && d.history.length >= 1 && !done
@@ -649,6 +661,66 @@ export function DraftBoard({
             />
           </div>
           <small className="matchup-verdict">{matchup.verdict}</small>
+          {momentum.length > 0 && (() => {
+            const last = momentum[momentum.length - 1];
+            const pts = [
+              `0,14`,
+              ...momentum.map(
+                (pt) =>
+                  `${((pt.step / 20) * 200).toFixed(1)},${(28 - (pt.blueScore / 100) * 28).toFixed(1)}`,
+              ),
+            ].join(" ");
+            const lx = ((last.step / 20) * 200).toFixed(1);
+            const ly = (28 - (last.blueScore / 100) * 28).toFixed(1);
+            const deltaLabel =
+              last.delta === 0
+                ? "Even"
+                : `${last.delta > 0 ? "+" : ""}${last.delta}`;
+            return (
+              <div className="momentum-row" aria-label="Draft momentum">
+                <span className="momentum-label">
+                  Momentum ({momentum.length}/20)
+                </span>
+                <svg
+                  className="momentum-spark"
+                  viewBox="0 0 200 28"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <line
+                    x1="0"
+                    y1="14"
+                    x2="200"
+                    y2="14"
+                    stroke="rgba(255,255,255,0.14)"
+                    strokeDasharray="3 3"
+                    strokeWidth="1"
+                  />
+                  <polyline
+                    fill="none"
+                    stroke="#60A5FA"
+                    strokeWidth="1.75"
+                    strokeLinejoin="round"
+                    points={pts}
+                  />
+                  <circle
+                    cx={lx}
+                    cy={ly}
+                    r="2.6"
+                    fill={last.blueScore >= 50 ? "#60A5FA" : "#F87171"}
+                  />
+                </svg>
+                <span
+                  className={
+                    "momentum-delta " +
+                    (last.delta > 0 ? "blue" : last.delta < 0 ? "red" : "")
+                  }
+                >
+                  Last {last.label}: {deltaLabel}
+                </span>
+              </div>
+            );
+          })()}
         </section>
       )}
       {editable && !done && showcase && (
@@ -1052,6 +1124,133 @@ export function DraftBoard({
             <Printer />
             Coach Sheet
           </Button>
+        </div>
+        <div className="blueprint-strip" aria-label="Series blueprint">
+          <div className="row blueprint-head">
+            <b>Series Blueprint (G1–G{d.format})</b>
+            <span
+              className={
+                "badge " + (conflicts.length > 0 ? "amber" : "green")
+              }
+            >
+              {conflicts.length === 0
+                ? "0 conflicts"
+                : `${conflicts.length} conflict${conflicts.length === 1 ? "" : "s"}`}
+            </span>
+            <div className="blueprint-add">
+              <select
+                aria-label="Blueprint game"
+                value={Math.min(planGame, d.format)}
+                onChange={(e) => setPlanGame(Number(e.target.value))}
+              >
+                {Array.from({ length: d.format }, (_, i) => i + 1).map((g) => (
+                  <option key={g} value={g}>
+                    G{g}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Blueprint champion"
+                value={planChamp}
+                onChange={(e) => setPlanChamp(e.target.value)}
+              >
+                <option value="">Reserve champion…</option>
+                {sortedChamps.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!planChamp}
+                onClick={() => {
+                  const targetGame = Math.min(planGame, d.format);
+                  const cur = d.plan?.[targetGame] ?? [];
+                  if (cur.includes(planChamp)) {
+                    notify({
+                      message: `${planChamp} already in G${targetGame}`,
+                    });
+                    return;
+                  }
+                  set({
+                    ...d,
+                    plan: {
+                      ...d.plan,
+                      [targetGame]: [...cur, planChamp],
+                    },
+                  });
+                  setPlanChamp("");
+                  notify({
+                    message: `Reserved ${planChamp} for G${targetGame}`,
+                  });
+                }}
+              >
+                Reserve
+              </Button>
+            </div>
+          </div>
+          <div className="blueprint-slots">
+            {Array.from({ length: d.format }, (_, i) => i + 1).map((g) => {
+              const list = d.plan?.[g] ?? [];
+              return (
+                <div className="blueprint-slot" key={g}>
+                  <small>G{g}</small>
+                  <div className="blueprint-chips">
+                    {list.length ? (
+                      list.map((id) => {
+                        const hit = conflicts.find(
+                          (c) => c.gameNumber === g && c.championId === id,
+                        );
+                        return (
+                          <span
+                            key={id}
+                            className={
+                              "blueprint-chip" +
+                              (hit ? " blueprint-chip-conflict" : "")
+                            }
+                            title={hit ? hit.detail : `Planned for G${g}`}
+                          >
+                            {id}
+                            {hit && (
+                              <em className="blueprint-conflict">
+                                {hit.kind === "BURNED"
+                                  ? hit.detail.toUpperCase()
+                                  : hit.kind === "ACTIVE"
+                                    ? "USED NOW"
+                                    : "DUP"}
+                              </em>
+                            )}
+                            <button
+                              type="button"
+                              aria-label={`Remove ${id} from G${g}`}
+                              onClick={() => {
+                                const nextList = list.filter((x) => x !== id);
+                                const nextPlan = { ...d.plan };
+                                if (nextList.length) nextPlan[g] = nextList;
+                                else delete nextPlan[g];
+                                set({
+                                  ...d,
+                                  plan: Object.keys(nextPlan).length
+                                    ? nextPlan
+                                    : undefined,
+                                });
+                              }}
+                            >
+                              <X size={11} strokeWidth={1.75} />
+                            </button>
+                          </span>
+                        );
+                      })
+                    ) : (
+                      <span className="muted-sm">Open</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
         <textarea
           value={d.note}

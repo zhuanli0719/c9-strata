@@ -135,6 +135,7 @@ export type Data = {
   series_index: Series[];
   live: boolean;
 };
+export type SeriesPlan = Partial<Record<number, string[]>>;
 export type Draft = Match & {
   ourTeamId: string;
   format: 3 | 5;
@@ -142,4 +143,5 @@ export type Draft = Match & {
   history: Game[];
   moves: string[];
   note: string;
+  plan?: SeriesPlan;
 };
