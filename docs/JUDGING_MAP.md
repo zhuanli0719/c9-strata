@@ -5,7 +5,7 @@
 | Resource | Link |
 | --- | --- |
 | Live Demo (no login, no API key) | https://c9-strata.vercel.app |
-| Demo Video (2:34, Public YouTube) | https://youtu.be/isndsenKAjk |
+| Demo Video (2:39, 2K Public YouTube) | https://youtu.be/xqTPUL2cNfY |
 | Public Repository (`MIT` License) | https://github.com/zhuanli0719/c9-strata |
 | AI Workflow Case Study ($1,000 Bonus) | [AI_WORKFLOW_CASE_STUDY.md](../AI_WORKFLOW_CASE_STUDY.md) |
 | Design System Spec | [design-system.md](../design-system.md) |
@@ -20,7 +20,7 @@
 | **2. Design** | Neutral-dark **`de-ai-ui`** visual hierarchy (`#0B0B0D` / `#141417` / `#1C1C21`), `Plus Jakarta Sans` + `JetBrains Mono` with `tabular-nums`, equal 3-column charts with `45°` diagonal hatch bars, `Data Dragon 16.24.1` portraits, slow-network `<Suspense>` + `ViewErrorBoundary` prefetch, `0` horizontal overflow across `390px`, `1280px`, and `1440px`. | `src/index.css`, `src/App.tsx`, `src/components/ScoutingView.tsx`, `src/components/RiftMap.tsx` |
 | **3. Potential Impact** | Replaces spreadsheet chaos between Bo3/Bo5 games: **1-click LCS Split 2 G5 Silver Scrapes** (40 active locks), live **`Opponent Read`** strip (`TRUE ROSTER FLEX` / `POCKET PICK` / `META REACH` + 1-click counters), non-mutating **`Self-Scout`** report, **5-Min Between-Game Huddle** with Discord Markdown export, **Bo5 Series Blueprint conflict checker** (`BURNED` / `USED NOW` / `DUP`), **`n=` sample-size tags** + `Low sample` flags, honest **`TOT DMG%*`** labeling, shareable `#draft=` links, and printable Coach Sheet. | `src/components/DraftBoard.tsx`, `src/domain/exporter.ts`, `src/components/ScoutingView.tsx`, `src/domain/scouting.ts` |
 | **4. Quality of Idea** | Combines spatial early-game macro scouting (**12×12 `<15m` GRID kill & First Blood coordinates** + Topside/Botside plate/scuttle bias) directly with an explainable **2-ply Fearless Draft War Room**, **20-step Draft Momentum Sparkline**, and **5-Role Comfort Attrition** isolation—plus real **2026+ chronological hold-out backtest** beating popularity baseline by **`+7.13 pp`** on Phase-1 Picks and **`+5.22 pp`** overall at **`0.685 ms`** median latency. | `src/components/RiftMap.tsx`, `src/domain/recommender.ts`, `scripts/backtest-model.mjs` |
-| **5. Presentation** | Concise **2:34 narrated demo video** (`https://youtu.be/isndsenKAjk`), live zero-friction quick-start strip (`Launch C9 vs FLY G5`), dedicated **`Model & Proof`** tab (`docs/screenshots/07-model-proof.png`), crystal-clear honest limitations (`TOT DMG%*`, Phase-1 Ban parity vs baseline), and full AI bug-catch story (4 verified real bugs caught). | `README.md`, `src/components/ProofView.tsx`, `AI_WORKFLOW_CASE_STUDY.md`, `docs/screenshots/01`–`07` |
+| **5. Presentation** | Concise **2:39 2K narrated demo video** (`https://youtu.be/xqTPUL2cNfY`), live zero-friction quick-start strip (`Launch C9 vs FLY G5`), dedicated **`Model & Proof`** tab (`docs/screenshots/07-model-proof.png`), crystal-clear honest limitations (`TOT DMG%*`, Phase-1 Ban parity vs baseline), and full AI bug-catch story (4 verified real bugs caught). | `README.md`, `src/components/ProofView.tsx`, `AI_WORKFLOW_CASE_STUDY.md`, `docs/screenshots/01`–`07` |
 
 ---
 

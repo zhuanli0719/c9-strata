@@ -7,7 +7,7 @@ Cloud9 × JetBrains · Sky's The Limit 2026 · Category 2. A static React 19 / T
 ![Fearless Invariant](https://img.shields.io/badge/Hard%20Fearless-15%2C570%2F15%2C570%20blocked-1D4ED8?style=flat-square)
 ![Pick Top-5](https://img.shields.io/badge/2026%20P1%20Pick%20Top--5-36.71%25%20(+7.13pp)-059669?style=flat-square)
 
-**Live demo:** https://c9-strata.vercel.app · **Demo video:** https://youtu.be/isndsenKAjk · **Judge fast-path:** [docs/JUDGING_MAP.md](docs/JUDGING_MAP.md) · **Repository:** https://github.com/zhuanli0719/c9-strata
+**Live demo:** https://c9-strata.vercel.app · **Demo video:** https://youtu.be/xqTPUL2cNfY · **Judge fast-path:** [docs/JUDGING_MAP.md](docs/JUDGING_MAP.md) · **Repository:** https://github.com/zhuanli0719/c9-strata
 
 ![C9 Strata — Interactive Summoner's Rift Tactical Map & Macro Scouting](docs/screenshots/02-macro-scouting.png)
 
